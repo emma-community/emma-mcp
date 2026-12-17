@@ -1,0 +1,86 @@
+{
+ "orderId": "00000000-0000-4000-8000-000000000109",
+ "status": "completed",
+ "steps": [],
+ "productInstances": [
+  {
+   "productInstanceId": "00000000-0000-4000-8000-00000000010a",
+   "productKey": "network",
+   "created": true,
+   "statusBefore": null,
+   "statusAfter": "ACTIVE",
+   "changes": {},
+   "firstChangedAt": "2026-11-30T18:04:02.170261Z",
+   "lastChangedAt": "2026-11-30T18:04:05.099215Z",
+   "backfilled": false,
+   "createdState": {
+    "nodeVersionId": "00000000-0000-4000-8000-00000000010d",
+    "attributes": {
+     "connectionType": "INTERNET_CONNECT",
+     "connectorVersion": "1.0.0",
+     "description": "emma-go-sdk-v3 B5 live order loop",
+     "mtu": 1500,
+     "name": "sdk-b5-live"
+    },
+    "links": []
+   },
+   "resource": {
+    "productInstanceId": "00000000-0000-4000-8000-00000000010a",
+    "productKey": "network",
+    "nodeVersionId": "00000000-0000-4000-8000-00000000010d",
+    "status": "ACTIVE",
+    "projectGroupId": "22222222-2222-4222-8222-222222222222",
+    "projectId": "33333333-3333-4333-8333-333333333333",
+    "createdAt": "2026-11-30T18:04:02.141158Z",
+    "attributes": [
+     {
+      "attributeKey": "connectionType",
+      "value": "INTERNET_CONNECT"
+     },
+     {
+      "attributeKey": "connectorVersion",
+      "value": "1.0.0"
+     },
+     {
+      "attributeKey": "description",
+      "value": "emma-go-sdk-v3 B5 live order loop"
+     },
+     {
+      "attributeKey": "mtu",
+      "value": 1500
+     },
+     {
+      "attributeKey": "name",
+      "value": "sdk-b5-live"
+     }
+    ],
+    "parentLinks": [],
+    "orderId": "00000000-0000-4000-8000-000000000109"
+   }
+  }
+ ],
+ "deployment": {
+  "kind": "ORDER",
+  "id": "00000000-0000-4000-8000-000000000109",
+  "name": "sdk-b5-live",
+  "stage": "DONE",
+  "source": "PLAN",
+  "createdBy": {
+   "userUid": "00000000-0000-4000-8000-00000000010b"
+  },
+  "createdAt": "2026-11-30T18:04:02.094756Z",
+  "updatedAt": "2026-11-30T18:04:05.234429Z",
+  "resources": [
+   {
+    "productKey": "network",
+    "count": 1
+   }
+  ],
+  "order": {
+   "status": "completed",
+   "orderType": "create",
+   "deploymentPlanId": "00000000-0000-4000-8000-00000000010c",
+   "finishedAt": "2026-11-30T18:04:05.234429Z"
+  }
+ }
+}

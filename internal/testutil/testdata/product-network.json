@@ -1,0 +1,68 @@
+{
+ "attributes": [
+  {
+   "attributeKey": "connectorName",
+   "displayName": "Connector Name",
+   "isMandatory": false,
+   "isPriceDefining": false,
+   "valueType": "string"
+  },
+  {
+   "attributeKey": "connectorVersion",
+   "defaultValue": "1.0.0",
+   "displayName": "Connector Version",
+   "isMandatory": false,
+   "isPriceDefining": false,
+   "valueType": "string"
+  },
+  {
+   "attributeKey": "dataCenterName",
+   "displayName": "Data Center Name",
+   "isMandatory": false,
+   "isPriceDefining": false,
+   "valueType": "string"
+  },
+  {
+   "attributeKey": "name",
+   "displayName": "Name",
+   "isMandatory": true,
+   "isPriceDefining": false,
+   "maxLength": 255,
+   "valueType": "string"
+  },
+  {
+   "attributeKey": "mtu",
+   "defaultValue": 1500,
+   "displayName": "MTU",
+   "isMandatory": false,
+   "isPriceDefining": false,
+   "valueMax": 9000,
+   "valueMin": 576,
+   "valueType": "integer"
+  },
+  {
+   "attributeKey": "description",
+   "displayName": "Description",
+   "isMandatory": false,
+   "isPriceDefining": false,
+   "maxLength": 255,
+   "valueType": "string"
+  },
+  {
+   "attributeKey": "tags",
+   "displayName": "Tags",
+   "isMandatory": false,
+   "isPriceDefining": false,
+   "valueType": "list"
+  }
+ ],
+ "description": "Provider-agnostic network product.",
+ "name": "Network",
+ "nodeVersionId": "00000000-0000-4000-8000-000000000026",
+ "productId": "00000000-0000-4000-8000-000000000012",
+ "productKey": "network",
+ "scopeLevels": [
+  "PROJECT",
+  "PROJECT_GROUP"
+ ]
+}

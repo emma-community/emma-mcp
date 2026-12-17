@@ -1,0 +1,10 @@
+{
+ "orderId": "00000000-0000-4000-8000-000000000202",
+ "status": "ACCEPTED",
+ "productInstances": [
+  {
+   "productInstanceId": "00000000-0000-4000-8000-000000000201",
+   "action": "UPDATE"
+  }
+ ]
+}

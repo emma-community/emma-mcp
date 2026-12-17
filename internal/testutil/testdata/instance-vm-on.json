@@ -1,0 +1,33 @@
+{
+ "instance": {
+  "productInstanceId": "00000000-0000-4000-8000-000000000201",
+  "productKey": "virtual-machine",
+  "nodeVersionId": "00000000-0000-4000-8000-000000000203",
+  "status": "ACTIVE",
+  "projectGroupId": "22222222-2222-4222-8222-222222222222",
+  "projectId": "33333333-3333-4333-8333-333333333333",
+  "createdAt": "2026-11-30T18:04:02.141158Z",
+  "attributes": [
+   {
+    "attributeKey": "cpuCount",
+    "value": 2
+   },
+   {
+    "attributeKey": "name",
+    "value": "cli-vm"
+   },
+   {
+    "attributeKey": "ramSizeMb",
+    "value": 4096
+   },
+   {
+    "attributeKey": "status",
+    "value": "POWERED_ON"
+   }
+  ],
+  "parentLinks": [],
+  "orderId": "00000000-0000-4000-8000-000000000204",
+  "productName": "Virtual Machine",
+  "providerCode": "hetzner"
+ }
+}

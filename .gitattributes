@@ -1,0 +1,2 @@
+# LF everywhere: go.sum and golden files must match byte for byte on Windows.
+* text=auto eol=lf

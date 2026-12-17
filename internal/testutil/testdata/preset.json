@@ -1,0 +1,86 @@
+{
+ "presetId": "00000000-0000-4000-8000-00000000010e",
+ "presetKey": "company-tags-00000000-0000-4000-8000-00000000010f",
+ "parentPresetId": null,
+ "scopeId": "11111111-1111-4111-8111-111111111111",
+ "scopeLevel": "COMPANY",
+ "presetType": "TAG_DIRECTORY",
+ "name": "Company tags",
+ "description": null,
+ "tags": {},
+ "publishedVersionNo": 1,
+ "draftVersionNo": null,
+ "draftRevision": null,
+ "versionId": "00000000-0000-4000-8000-000000000110",
+ "versionNo": 1,
+ "versionStatus": "PUBLISHED",
+ "clonedFromVersionNo": null,
+ "secretsChanged": false,
+ "definition": {
+  "products": [
+   {
+    "ephemeralId": "00000000-0000-4000-8000-000000000111",
+    "productId": "00000000-0000-4000-8000-000000000112",
+    "productKey": "virtual-machine",
+    "role": "CONTRIBUTED",
+    "scopeType": "project",
+    "nodeVersionIds": [
+     "00000000-0000-4000-8000-000000000113"
+    ],
+    "links": null,
+    "displayOrder": 0
+   }
+  ],
+  "attributeSets": [
+   {
+    "ephemeralId": "00000000-0000-4000-8000-000000000111",
+    "source": "STATIC",
+    "values": [
+     {
+      "attributeKey": "tags",
+      "valueType": "list",
+      "mode": "OFFERED",
+      "options": [
+       {
+        "valuePath": "autokey-v14ld",
+        "value": "autovalue-7uwrh",
+        "isSecret": false,
+        "secretRef": null,
+        "secretRefVersion": null,
+        "required": null,
+        "valueId": "00000000-0000-4000-8000-000000000114"
+       },
+       {
+        "valuePath": "autokey-v14ld",
+        "value": "autovalue-kq6hb",
+        "isSecret": false,
+        "secretRef": null,
+        "secretRefVersion": null,
+        "required": null,
+        "valueId": "00000000-0000-4000-8000-000000000115"
+       }
+      ],
+      "value": null,
+      "secretRef": null,
+      "required": null
+     }
+    ]
+   }
+  ],
+  "guards": null
+ },
+ "needsRevalidation": false,
+ "catalogValidatedAt": "2026-11-10T17:21:38.310398Z",
+ "createdBy": "1001",
+ "createdAt": "2026-11-10T17:21:37.018816Z",
+ "updatedBy": "1001",
+ "updatedAt": "2026-11-10T17:21:38.343883Z",
+ "publishedBy": "1001",
+ "publishedAt": "2026-11-10T17:21:38.310398Z",
+ "deprecatedAt": null,
+ "deletedBy": null,
+ "deletedAt": null,
+ "isDeployable": true,
+ "undeployableReason": null,
+ "cleanupOrderIds": null
+}

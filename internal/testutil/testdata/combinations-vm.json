@@ -1,0 +1,927 @@
+{
+ "content": [
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 2
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 4096
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 1
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 1024
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 2
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 1024
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 1
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 2048
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 2
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 2048
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 2
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 8192
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 4
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 8192
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 3
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 4096
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 4
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 4096
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 2
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 16384
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 4
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 16384
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 8
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 16384
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 8
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 8192
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 2
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 7168
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 4
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 32768
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 12
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 24576
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 2
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 15360
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 8
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 32768
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 16
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 32768
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 2
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 30720
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 4
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 15360
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 16
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 16384
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 8
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 65536
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 16
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 65536
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 4
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 61440
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 32
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 32768
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 8
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 30720
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 16
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 131072
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 32
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 65536
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 32
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 131072
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 8
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 46080
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 8
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 122880
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 16
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 61440
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 32
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 262144
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 48
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 49152
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 48
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 98304
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 12
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 49152
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 48
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 196608
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 16
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 92160
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 16
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 245760
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 32
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 122880
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 24
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 196608
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 40
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 163840
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 48
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 393216
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 64
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 131072
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 64
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 262144
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 24
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 98304
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 32
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 184320
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 80
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 327680
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 8
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 262144
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 64
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 524288
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 96
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 393216
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 128
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 262144
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 128
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 524288
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 160
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 327680
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 16
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 524288
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 160
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 655360
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 128
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 1048576
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 192
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 786432
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 24
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 786432
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 224
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 917504
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 256
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 1048576
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 32
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 1048576
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "attributeKey": "cpuCount",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 48
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "value": 1572864
+    }
+   ]
+  }
+ ],
+ "empty": false,
+ "first": true,
+ "last": true,
+ "number": 0,
+ "numberOfElements": 64,
+ "pageable": {
+  "offset": 0,
+  "pageNumber": 0,
+  "pageSize": 100,
+  "paged": true,
+  "unpaged": false
+ },
+ "resolvedProducts": [
+  {
+   "ephemeralId": "00000000-0000-4000-8000-000000000027",
+   "nodeVersionId": "00000000-0000-4000-8000-000000000028",
+   "productKey": "virtual-machine"
+  }
+ ],
+ "size": 100,
+ "sort": {
+  "empty": false,
+  "sorted": true,
+  "unsorted": false
+ },
+ "totalElements": 64,
+ "totalPages": 1
+}

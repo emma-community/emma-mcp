@@ -1,0 +1,4571 @@
+{
+  "instructions": "Tools for the emma cloud platform's customer API (new architecture).\nEvery call acts as the signed-in emma user; emma_whoami says who. Tools that act in a project take a project argument:\ncall emma_projects_list first and pass one of its ids.\nTo order a product: emma_cheapest (or emma_compute_types) picks a place and a compute type,\nemma_product_template turns them into a plan with its whole topology, and its needs say what is still to fill;\nemma_plan_check prices it without saving, emma_plan_create saves it with its price and projectionToken,\nand emma_plan_order orders it: that is PAID, so show the user the price and get their consent first.\nTo follow what exists: emma_instances_list and emma_instance_get (with the operations possible now),\nemma_orders_list, emma_order_get, and emma_order_wait for an order that still runs (call it again while done is false).\nWrite tools are listed only when the user granted the mcp:write scope at sign-in.\nA failed call is an error result with structuredContent {code, message, hint, details}: follow the hint.",
+  "tools": [
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Price a product, with the members the platform creates with it (a virtual machine's system volume), at every place this project orders at, and list the 10 cheapest: provider, data centre (dataCenterName), the compute type the platform chose there, its CPU and RAM (at least 1 CPU and 1024 MB), and the monthly price. Prerequisites (a machine's network) are not priced. perPlace lists up to that many machines per place. Saves nothing; needs MANAGE. Pass the provider, data centre and compute type to emma_product_template.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "description": "the productKey, for example virtual-machine",
+            "type": "string"
+          },
+          "perPlace": {
+            "default": 1,
+            "description": "machines to list per place, cheapest first, 1–10 (default 1)",
+            "maximum": 10,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "project": {
+            "description": "the project's global UUID, from emma_projects_list; the call acts in it",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "project"
+        ],
+        "type": "object"
+      },
+      "name": "emma_cheapest",
+      "outputSchema": {
+        "anyOf": [
+          {
+            "properties": {
+              "items": {
+                "description": "cheapest first: place, compute type, shape and monthly price of the product and the members created with it; chosenConfiguration is every value the platform chose",
+                "items": {
+                  "properties": {
+                    "chosenConfiguration": {
+                      "type": [
+                        "null",
+                        "array"
+                      ]
+                    },
+                    "cpuCount": {
+                      "type": "string"
+                    },
+                    "cpuType": {
+                      "type": "string"
+                    },
+                    "currency": {
+                      "type": "string"
+                    },
+                    "dataCenterName": {
+                      "type": "string"
+                    },
+                    "locationCode": {
+                      "type": "string"
+                    },
+                    "monthlyAmount": {
+                      "type": "number"
+                    },
+                    "providerCode": {
+                      "type": "string"
+                    },
+                    "providerComputeType": {
+                      "type": "string"
+                    },
+                    "ramSizeMb": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "providerCode",
+                    "locationCode",
+                    "monthlyAmount",
+                    "currency",
+                    "chosenConfiguration"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "total": {
+                "description": "how many there are; items holds the 10 cheapest",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "items",
+              "total"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "a failed call (isError): follow the hint",
+            "properties": {
+              "code": {
+                "description": "USAGE, AUTH, TIMEOUT, ORDER_FAILED, UNKNOWN, or the platform's refusal code (NOT_FOUND, CONFLICT, PLAN_NOT_EXECUTABLE, PLAN_CHANGED, …)",
+                "type": "string"
+              },
+              "details": {
+                "additionalProperties": true,
+                "description": "more about the failure, for example idempotencyKey, orderId, status (HTTP) or reason",
+                "type": "object"
+              },
+              "hint": {
+                "description": "what to do next",
+                "type": "string"
+              },
+              "message": {
+                "description": "what went wrong",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "hint"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "title": "Cheapest places to order a product"
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "List the compute types (providerComputeType) of a product sold at one location of a provider in this project, with the CPU type, CPU count and RAM each implies, cheapest first as the platform ranks them (no price: emma_cheapest prices them). Saves nothing; needs MANAGE.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "description": "the productKey, for example virtual-machine",
+            "type": "string"
+          },
+          "location": {
+            "description": "location code (hel1, eu-west-3) or id at provider",
+            "type": "string"
+          },
+          "project": {
+            "description": "the project's global UUID, from emma_projects_list; the call acts in it",
+            "format": "uuid",
+            "type": "string"
+          },
+          "provider": {
+            "description": "provider code, for example HETZNER",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "provider",
+          "location",
+          "project"
+        ],
+        "type": "object"
+      },
+      "name": "emma_compute_types",
+      "outputSchema": {
+        "anyOf": [
+          {
+            "properties": {
+              "items": {
+                "description": "cheapest first: providerComputeType and the cpuType, cpuCount and ramSizeMb it implies",
+                "items": {
+                  "additionalProperties": {
+                    "description": "any JSON value"
+                  },
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "location": {
+                "description": "the location code, as dataCenterName of a plan line takes it",
+                "type": "string"
+              },
+              "providerCode": {
+                "type": "string"
+              },
+              "total": {
+                "description": "how many compute types there are; items holds the first 100",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "providerCode",
+              "location",
+              "items",
+              "total"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "a failed call (isError): follow the hint",
+            "properties": {
+              "code": {
+                "description": "USAGE, AUTH, TIMEOUT, ORDER_FAILED, UNKNOWN, or the platform's refusal code (NOT_FOUND, CONFLICT, PLAN_NOT_EXECUTABLE, PLAN_CHANGED, …)",
+                "type": "string"
+              },
+              "details": {
+                "additionalProperties": true,
+                "description": "more about the failure, for example idempotencyKey, orderId, status (HTTP) or reason",
+                "type": "object"
+              },
+              "hint": {
+                "description": "what to do next",
+                "type": "string"
+              },
+              "message": {
+                "description": "what went wrong",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "hint"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "title": "Compute types at a location"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Pause (stop), resume (start) or reboot a product instance: places an order and returns it at once; follow it with emma_order_wait, then read the machine's state with emma_instance_get. Check emma_instance_get's operations first: an ineligible one is refused. UNKNOWN with details.idempotencyKey means it may have been placed: check emma_orders_list, or call again with that idempotencyKey. Needs OPERATE.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "description": "pause (stop a machine), resume (start it) or reboot",
+            "enum": [
+              "pause",
+              "resume",
+              "reboot"
+            ],
+            "type": "string"
+          },
+          "idempotencyKey": {
+            "description": "a UUID; only to replay an order whose outcome was UNKNOWN: pass details.idempotencyKey",
+            "type": "string"
+          },
+          "instanceId": {
+            "description": "the product instance's id",
+            "type": "string"
+          },
+          "project": {
+            "description": "the project's global UUID, from emma_projects_list; the call acts in it",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "instanceId",
+          "action",
+          "project"
+        ],
+        "type": "object"
+      },
+      "name": "emma_instance_action",
+      "outputSchema": {
+        "anyOf": [
+          {
+            "properties": {
+              "action": {
+                "description": "PAUSE, RESUME, REBOOT or DELETE",
+                "type": "string"
+              },
+              "order": {
+                "description": "the accepted order and the instance it touches; follow it with emma_order_wait",
+                "properties": {
+                  "acceptedAt": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "autoPeeringRefusals": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "orderId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "productInstances": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "status": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "orderId",
+                  "status"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              }
+            },
+            "required": [
+              "action",
+              "order"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "a failed call (isError): follow the hint",
+            "properties": {
+              "code": {
+                "description": "USAGE, AUTH, TIMEOUT, ORDER_FAILED, UNKNOWN, or the platform's refusal code (NOT_FOUND, CONFLICT, PLAN_NOT_EXECUTABLE, PLAN_CHANGED, …)",
+                "type": "string"
+              },
+              "details": {
+                "additionalProperties": true,
+                "description": "more about the failure, for example idempotencyKey, orderId, status (HTTP) or reason",
+                "type": "object"
+              },
+              "hint": {
+                "description": "what to do next",
+                "type": "string"
+              },
+              "message": {
+                "description": "what went wrong",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "hint"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "title": "Pause, resume or reboot an instance"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Delete a product instance: places a deletion order and returns it at once; follow it with emma_order_wait. What runs on it is lost. An instance that does not exist is NOT_FOUND and nothing is ordered. UNKNOWN with details.idempotencyKey means it may have been placed: check emma_orders_list, or call again with that idempotencyKey. Needs MANAGE.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "idempotencyKey": {
+            "description": "a UUID; only to replay an order whose outcome was UNKNOWN: pass details.idempotencyKey",
+            "type": "string"
+          },
+          "instanceId": {
+            "description": "the product instance's id",
+            "type": "string"
+          },
+          "project": {
+            "description": "the project's global UUID, from emma_projects_list; the call acts in it",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "instanceId",
+          "project"
+        ],
+        "type": "object"
+      },
+      "name": "emma_instance_delete",
+      "outputSchema": {
+        "anyOf": [
+          {
+            "properties": {
+              "action": {
+                "description": "PAUSE, RESUME, REBOOT or DELETE",
+                "type": "string"
+              },
+              "order": {
+                "description": "the accepted order and the instance it touches; follow it with emma_order_wait",
+                "properties": {
+                  "acceptedAt": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "autoPeeringRefusals": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "orderId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "productInstances": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "status": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "orderId",
+                  "status"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              }
+            },
+            "required": [
+              "action",
+              "order"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "a failed call (isError): follow the hint",
+            "properties": {
+              "code": {
+                "description": "USAGE, AUTH, TIMEOUT, ORDER_FAILED, UNKNOWN, or the platform's refusal code (NOT_FOUND, CONFLICT, PLAN_NOT_EXECUTABLE, PLAN_CHANGED, …)",
+                "type": "string"
+              },
+              "details": {
+                "additionalProperties": true,
+                "description": "more about the failure, for example idempotencyKey, orderId, status (HTTP) or reason",
+                "type": "object"
+              },
+              "hint": {
+                "description": "what to do next",
+                "type": "string"
+              },
+              "message": {
+                "description": "what went wrong",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "hint"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "title": "Delete an instance"
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Show a product instance (product, name, record status, a machine's state, provider, price, attributes, links) and the operations it offers now, each eligible or not and why: UNSETTLED_STATUS (an order holds it: wait), WRONG_PRODUCT_STATE (it needs another state, named), STATE_UNKNOWN, AVAILABILITY_CONDITION_UNMET.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "instanceId": {
+            "description": "the product instance's id (productInstanceId of emma_instances_list)",
+            "type": "string"
+          },
+          "project": {
+            "description": "the project's global UUID, from emma_projects_list; the call acts in it",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "instanceId",
+          "project"
+        ],
+        "type": "object"
+      },
+      "name": "emma_instance_get",
+      "outputSchema": {
+        "anyOf": [
+          {
+            "properties": {
+              "instance": {
+                "description": "the instance: product, record status, attributes (a machine's power state is its status attribute), parent links, the order that made it, price",
+                "properties": {
+                  "attributes": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "configurationLinks": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "createdAt": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "currentPrice": {
+                    "type": [
+                      "null",
+                      "object"
+                    ]
+                  },
+                  "nodeVersionId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "orderId": {
+                    "format": "uuid",
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "parentLinks": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "productInstanceId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "productKey": {
+                    "type": "string"
+                  },
+                  "productName": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "projectGroupId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "projectId": {
+                    "format": "uuid",
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "providerCode": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "totalPrice": {
+                    "type": [
+                      "null",
+                      "object"
+                    ]
+                  }
+                },
+                "required": [
+                  "nodeVersionId",
+                  "parentLinks",
+                  "productInstanceId",
+                  "productKey",
+                  "projectGroupId",
+                  "status"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "operations": {
+                "description": "the operations it offers (PAUSE, RESUME, REBOOT, DELETE, …), each with isEligible now and, if not, ineligibilityReason and requiredProductState",
+                "properties": {
+                  "linkableRelations": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "links": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "operations": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "unmappedOperationKinds": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  }
+                },
+                "required": [
+                  "operations"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              }
+            },
+            "required": [
+              "instance",
+              "operations"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "a failed call (isError): follow the hint",
+            "properties": {
+              "code": {
+                "description": "USAGE, AUTH, TIMEOUT, ORDER_FAILED, UNKNOWN, or the platform's refusal code (NOT_FOUND, CONFLICT, PLAN_NOT_EXECUTABLE, PLAN_CHANGED, …)",
+                "type": "string"
+              },
+              "details": {
+                "additionalProperties": true,
+                "description": "more about the failure, for example idempotencyKey, orderId, status (HTTP) or reason",
+                "type": "object"
+              },
+              "hint": {
+                "description": "what to do next",
+                "type": "string"
+              },
+              "message": {
+                "description": "what went wrong",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "hint"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "title": "Get a product instance"
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "List the product instances of this project (networks, virtual machines, volumes, …), a page at a time, optionally of some products, in some statuses or carrying some tags. Terminated instances only with statuses TERMINATED. Read one, and what can be done to it now, with emma_instance_get.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "nextCursor of the previous page; limit is then the previous page's",
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "description": "instances per page, 1–100 (default 20)",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "products": {
+            "description": "keep instances of these product keys, for example virtual-machine (at most 20)",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "project": {
+            "description": "the project's global UUID, from emma_projects_list; the call acts in it",
+            "format": "uuid",
+            "type": "string"
+          },
+          "statuses": {
+            "description": "keep instances in these statuses (default: every status but TERMINATED)",
+            "items": {
+              "enum": [
+                "PLANNED",
+                "ACTIVE",
+                "BUSY",
+                "DEGRADED",
+                "DELETING",
+                "TERMINATED"
+              ],
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "tags": {
+            "description": "keep instances carrying these tags, each KEY:VALUE or KEY; distinct keys AND, values of one key OR",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "type": "object"
+      },
+      "name": "emma_instances_list",
+      "outputSchema": {
+        "anyOf": [
+          {
+            "properties": {
+              "items": {
+                "description": "the product instances, grouped by product: status is the inventory record's, a machine's power state is its status attribute",
+                "items": {
+                  "properties": {
+                    "attributes": {
+                      "type": [
+                        "null",
+                        "array"
+                      ]
+                    },
+                    "configurationLinks": {
+                      "type": [
+                        "null",
+                        "array"
+                      ]
+                    },
+                    "createdAt": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "currentPrice": {
+                      "type": [
+                        "null",
+                        "object"
+                      ]
+                    },
+                    "nodeVersionId": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "orderId": {
+                      "format": "uuid",
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "parentLinks": {
+                      "type": [
+                        "null",
+                        "array"
+                      ]
+                    },
+                    "productInstanceId": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "productKey": {
+                      "type": "string"
+                    },
+                    "productName": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "projectGroupId": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "projectId": {
+                      "format": "uuid",
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "providerCode": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "totalPrice": {
+                      "type": [
+                        "null",
+                        "object"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "nodeVersionId",
+                    "parentLinks",
+                    "productInstanceId",
+                    "productKey",
+                    "projectGroupId",
+                    "status"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "nextCursor": {
+                "description": "the cursor of the next page; absent on the last page",
+                "type": "string"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "a failed call (isError): follow the hint",
+            "properties": {
+              "code": {
+                "description": "USAGE, AUTH, TIMEOUT, ORDER_FAILED, UNKNOWN, or the platform's refusal code (NOT_FOUND, CONFLICT, PLAN_NOT_EXECUTABLE, PLAN_CHANGED, …)",
+                "type": "string"
+              },
+              "details": {
+                "additionalProperties": true,
+                "description": "more about the failure, for example idempotencyKey, orderId, status (HTTP) or reason",
+                "type": "object"
+              },
+              "hint": {
+                "description": "what to do next",
+                "type": "string"
+              },
+              "message": {
+                "description": "what went wrong",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "hint"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "title": "List product instances"
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Show an order: its status (accepted, running, completed, failed, partial_failure, accept_failed), stage, failure reason and details, steps and resources, and what it did to each product instance (created or not, status before and after, changed fields). It does not wait: emma_order_wait does.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "orderId": {
+            "description": "the order's id (orderId of emma_orders_list, or of the order a write returned)",
+            "type": "string"
+          },
+          "project": {
+            "description": "the project's global UUID, from emma_projects_list; the call acts in it",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "orderId",
+          "project"
+        ],
+        "type": "object"
+      },
+      "name": "emma_order_get",
+      "outputSchema": {
+        "anyOf": [
+          {
+            "properties": {
+              "changes": {
+                "description": "what it did to each product instance it touched, as product inventory's journal records it: created or not, status before and after, the changed fields",
+                "properties": {
+                  "deployment": {
+                    "type": "object"
+                  },
+                  "orderId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "productInstances": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "steps": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  }
+                },
+                "required": [
+                  "deployment",
+                  "orderId",
+                  "productInstances",
+                  "status",
+                  "steps"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "order": {
+                "description": "the order as order fulfilment tracks it: status, stage, statusReason and failureDetails, steps, resources",
+                "properties": {
+                  "createdAt": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "createdBy": {
+                    "type": "object"
+                  },
+                  "deleteTargetProductInstanceIds": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "deploymentPlanId": {
+                    "format": "uuid",
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "failureDetails": {
+                    "type": [
+                      "null",
+                      "object"
+                    ]
+                  },
+                  "finishedAt": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "orderId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "orderType": {
+                    "type": "string"
+                  },
+                  "origin": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "originRef": {
+                    "type": [
+                      "null",
+                      "object"
+                    ]
+                  },
+                  "priceAtLaunch": {
+                    "type": [
+                      "null",
+                      "object"
+                    ]
+                  },
+                  "resources": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "scheduleOrigin": {
+                    "type": [
+                      "null",
+                      "object"
+                    ]
+                  },
+                  "source": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "stage": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "statusReason": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "steps": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "stoppedAtOrdinal": {
+                    "type": [
+                      "null",
+                      "integer"
+                    ]
+                  },
+                  "updatedAt": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  }
+                },
+                "required": [
+                  "createdBy",
+                  "orderId",
+                  "orderType",
+                  "resources",
+                  "stage",
+                  "status"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              }
+            },
+            "required": [
+              "order",
+              "changes"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "a failed call (isError): follow the hint",
+            "properties": {
+              "code": {
+                "description": "USAGE, AUTH, TIMEOUT, ORDER_FAILED, UNKNOWN, or the platform's refusal code (NOT_FOUND, CONFLICT, PLAN_NOT_EXECUTABLE, PLAN_CHANGED, …)",
+                "type": "string"
+              },
+              "details": {
+                "additionalProperties": true,
+                "description": "more about the failure, for example idempotencyKey, orderId, status (HTTP) or reason",
+                "type": "object"
+              },
+              "hint": {
+                "description": "what to do next",
+                "type": "string"
+              },
+              "message": {
+                "description": "what went wrong",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "hint"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "title": "Get an order"
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Wait up to timeoutSeconds (default 50, at most 55) for an order to end, reporting progress while it runs, and return its last status: done true when it completed, done false when it still runs (call again; it never orders anything). An order that ended failed or partial_failure is an ORDER_FAILED error with details {orderId, status, statusReason}: read emma_order_get for what happened to each instance. A finished order returns at once.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "orderId": {
+            "description": "the order's id",
+            "type": "string"
+          },
+          "project": {
+            "description": "the project's global UUID, from emma_projects_list; the call acts in it",
+            "format": "uuid",
+            "type": "string"
+          },
+          "timeoutSeconds": {
+            "default": 50,
+            "description": "how long to wait in this call, 1–55 seconds (default 50)",
+            "maximum": 55,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "orderId",
+          "project"
+        ],
+        "type": "object"
+      },
+      "name": "emma_order_wait",
+      "outputSchema": {
+        "anyOf": [
+          {
+            "properties": {
+              "done": {
+                "description": "true when it completed; false when it still runs: call emma_order_wait again (do not order again)",
+                "type": "boolean"
+              },
+              "order": {
+                "description": "the order's last status read",
+                "properties": {
+                  "createdAt": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "createdBy": {
+                    "type": "object"
+                  },
+                  "deleteTargetProductInstanceIds": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "deploymentPlanId": {
+                    "format": "uuid",
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "failureDetails": {
+                    "type": [
+                      "null",
+                      "object"
+                    ]
+                  },
+                  "finishedAt": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "name": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "orderId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "orderType": {
+                    "type": "string"
+                  },
+                  "origin": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "originRef": {
+                    "type": [
+                      "null",
+                      "object"
+                    ]
+                  },
+                  "priceAtLaunch": {
+                    "type": [
+                      "null",
+                      "object"
+                    ]
+                  },
+                  "resources": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "scheduleOrigin": {
+                    "type": [
+                      "null",
+                      "object"
+                    ]
+                  },
+                  "source": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "stage": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "statusReason": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "steps": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "stoppedAtOrdinal": {
+                    "type": [
+                      "null",
+                      "integer"
+                    ]
+                  },
+                  "updatedAt": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  }
+                },
+                "required": [
+                  "createdBy",
+                  "orderId",
+                  "orderType",
+                  "resources",
+                  "stage",
+                  "status"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              }
+            },
+            "required": [
+              "order",
+              "done"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "a failed call (isError): follow the hint",
+            "properties": {
+              "code": {
+                "description": "USAGE, AUTH, TIMEOUT, ORDER_FAILED, UNKNOWN, or the platform's refusal code (NOT_FOUND, CONFLICT, PLAN_NOT_EXECUTABLE, PLAN_CHANGED, …)",
+                "type": "string"
+              },
+              "details": {
+                "additionalProperties": true,
+                "description": "more about the failure, for example idempotencyKey, orderId, status (HTTP) or reason",
+                "type": "object"
+              },
+              "hint": {
+                "description": "what to do next",
+                "type": "string"
+              },
+              "message": {
+                "description": "what went wrong",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "hint"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "title": "Wait for an order"
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "List the orders of this project, newest first, a page at a time: what carried out a plan or a day-2 operation. Filter by stage (ATTENTION: failed or needs a look), source, the plan it came from, or text in its name. Read one with emma_order_get; follow a running one with emma_order_wait.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "nextCursor of the previous page; limit is then the previous page's",
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "description": "orders per page, 1–100 (default 20)",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "planId": {
+            "description": "keep the orders placed from this plan id",
+            "type": "string"
+          },
+          "project": {
+            "description": "the project's global UUID, from emma_projects_list; the call acts in it",
+            "format": "uuid",
+            "type": "string"
+          },
+          "query": {
+            "description": "free text matched against the order's name",
+            "type": "string"
+          },
+          "sources": {
+            "description": "keep orders from these sources",
+            "items": {
+              "enum": [
+                "PLAN",
+                "INVENTORY",
+                "SCHEDULE",
+                "REMEDIATION",
+                "API"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "stages": {
+            "description": "keep orders in these stages",
+            "items": {
+              "enum": [
+                "DEPLOYING",
+                "DONE",
+                "ATTENTION"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "type": "object"
+      },
+      "name": "emma_orders_list",
+      "outputSchema": {
+        "anyOf": [
+          {
+            "properties": {
+              "items": {
+                "description": "the orders, newest first: status, stage (DEPLOYING, DONE, ATTENTION), type, source",
+                "items": {
+                  "properties": {
+                    "createdAt": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "createdBy": {
+                      "type": "object"
+                    },
+                    "deploymentPlanId": {
+                      "format": "uuid",
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "finishedAt": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "name": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "orderId": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "orderType": {
+                      "type": "string"
+                    },
+                    "priceAtLaunch": {
+                      "type": [
+                        "null",
+                        "object"
+                      ]
+                    },
+                    "progress": {
+                      "type": [
+                        "null",
+                        "object"
+                      ]
+                    },
+                    "resources": {
+                      "type": [
+                        "null",
+                        "array"
+                      ]
+                    },
+                    "scheduleOrigin": {
+                      "type": [
+                        "null",
+                        "object"
+                      ]
+                    },
+                    "source": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "stage": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    },
+                    "statusReason": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "updatedAt": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "createdBy",
+                    "orderId",
+                    "orderType",
+                    "resources",
+                    "stage",
+                    "status"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "nextCursor": {
+                "description": "the cursor of the next page; absent on the last page",
+                "type": "string"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "a failed call (isError): follow the hint",
+            "properties": {
+              "code": {
+                "description": "USAGE, AUTH, TIMEOUT, ORDER_FAILED, UNKNOWN, or the platform's refusal code (NOT_FOUND, CONFLICT, PLAN_NOT_EXECUTABLE, PLAN_CHANGED, …)",
+                "type": "string"
+              },
+              "details": {
+                "additionalProperties": true,
+                "description": "more about the failure, for example idempotencyKey, orderId, status (HTTP) or reason",
+                "type": "object"
+              },
+              "hint": {
+                "description": "what to do next",
+                "type": "string"
+              },
+              "message": {
+                "description": "what went wrong",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "hint"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "title": "List orders"
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Project and price a plan without saving anything (the dry run): whether it can be ordered, its monthly price, limit verdicts, the prerequisites the platform adds, blockers and the attributes still open. Needs MANAGE. Save it with emma_plan_create to order it.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "plan": {
+            "description": "the plan: name and product lines with their attributes, as emma_product_template returns it with its needs filled",
+            "properties": {
+              "description": {
+                "description": "optional",
+                "type": "string"
+              },
+              "name": {
+                "description": "the plan's name",
+                "type": "string"
+              },
+              "products": {
+                "items": {
+                  "properties": {
+                    "attributes": {
+                      "description": "attribute key to value (or the SDK's [{attributeKey, value}]); no \u003crequired: …\u003e placeholder left",
+                      "type": [
+                        "object",
+                        "array"
+                      ]
+                    },
+                    "ephemeralId": {
+                      "description": "the line's id, which links name; minted when absent",
+                      "type": "string"
+                    },
+                    "links": {
+                      "description": "{side, counterpartEphemeralId | counterpartProductInstanceId}",
+                      "items": {
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "operationType": {
+                      "description": "CREATE (default), or an operation on productInstanceId",
+                      "type": "string"
+                    },
+                    "productInstanceId": {
+                      "description": "the running instance a line other than CREATE acts on",
+                      "type": "string"
+                    },
+                    "productKey": {
+                      "description": "the product, for example virtual-machine",
+                      "type": "string"
+                    },
+                    "quantity": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "productKey"
+                  ],
+                  "type": "object"
+                },
+                "minItems": 1,
+                "type": "array"
+              }
+            },
+            "required": [
+              "name",
+              "products"
+            ],
+            "type": "object"
+          },
+          "project": {
+            "description": "the project's global UUID, from emma_projects_list; the call acts in it",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan",
+          "project"
+        ],
+        "type": "object"
+      },
+      "name": "emma_plan_check",
+      "outputSchema": {
+        "anyOf": [
+          {
+            "properties": {
+              "plan": {
+                "description": "the plan as it would be: lines with the prerequisites the platform adds, projection (price in costDelta, limit verdict), blockers, open attributes and isExecutable; nothing is saved",
+                "properties": {
+                  "autoPeeringRefusals": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "autoResolvedAttributes": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "blockers": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "description": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "isExecutable": {
+                    "type": "boolean"
+                  },
+                  "moneyVerdict": {
+                    "type": [
+                      "null",
+                      "object"
+                    ]
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "openAttributes": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "presetId": {
+                    "format": "uuid",
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "productCount": {
+                    "type": "integer"
+                  },
+                  "products": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "projectGroupId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "projectId": {
+                    "format": "uuid",
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "projection": {
+                    "type": [
+                      "null",
+                      "object"
+                    ]
+                  },
+                  "repairs": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "resolvedByUserAttributes": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  }
+                },
+                "required": [
+                  "autoResolvedAttributes",
+                  "blockers",
+                  "isExecutable",
+                  "name",
+                  "openAttributes",
+                  "productCount",
+                  "products",
+                  "projectGroupId",
+                  "repairs",
+                  "resolvedByUserAttributes"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              }
+            },
+            "required": [
+              "plan"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "a failed call (isError): follow the hint",
+            "properties": {
+              "code": {
+                "description": "USAGE, AUTH, TIMEOUT, ORDER_FAILED, UNKNOWN, or the platform's refusal code (NOT_FOUND, CONFLICT, PLAN_NOT_EXECUTABLE, PLAN_CHANGED, …)",
+                "type": "string"
+              },
+              "details": {
+                "additionalProperties": true,
+                "description": "more about the failure, for example idempotencyKey, orderId, status (HTTP) or reason",
+                "type": "object"
+              },
+              "hint": {
+                "description": "what to do next",
+                "type": "string"
+              },
+              "message": {
+                "description": "what went wrong",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "hint"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "title": "Check a plan"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Save a plan in the project and return it: id, monthly price, limit verdicts, the prerequisites the platform added, blockers and the projectionToken that emma_plan_order takes. It orders nothing and costs nothing. Needs MANAGE.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "plan": {
+            "description": "the plan: name and product lines with their attributes, as emma_product_template returns it with its needs filled",
+            "properties": {
+              "description": {
+                "description": "optional",
+                "type": "string"
+              },
+              "name": {
+                "description": "the plan's name",
+                "type": "string"
+              },
+              "products": {
+                "items": {
+                  "properties": {
+                    "attributes": {
+                      "description": "attribute key to value (or the SDK's [{attributeKey, value}]); no \u003crequired: …\u003e placeholder left",
+                      "type": [
+                        "object",
+                        "array"
+                      ]
+                    },
+                    "ephemeralId": {
+                      "description": "the line's id, which links name; minted when absent",
+                      "type": "string"
+                    },
+                    "links": {
+                      "description": "{side, counterpartEphemeralId | counterpartProductInstanceId}",
+                      "items": {
+                        "type": "object"
+                      },
+                      "type": "array"
+                    },
+                    "operationType": {
+                      "description": "CREATE (default), or an operation on productInstanceId",
+                      "type": "string"
+                    },
+                    "productInstanceId": {
+                      "description": "the running instance a line other than CREATE acts on",
+                      "type": "string"
+                    },
+                    "productKey": {
+                      "description": "the product, for example virtual-machine",
+                      "type": "string"
+                    },
+                    "quantity": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "productKey"
+                  ],
+                  "type": "object"
+                },
+                "minItems": 1,
+                "type": "array"
+              }
+            },
+            "required": [
+              "name",
+              "products"
+            ],
+            "type": "object"
+          },
+          "project": {
+            "description": "the project's global UUID, from emma_projects_list; the call acts in it",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plan",
+          "project"
+        ],
+        "type": "object"
+      },
+      "name": "emma_plan_create",
+      "outputSchema": {
+        "anyOf": [
+          {
+            "properties": {
+              "plan": {
+                "description": "the plan: lines, projection (price in costDelta, limit verdict), blockers, isExecutable and projectionToken, which ordering it needs",
+                "properties": {
+                  "autoPeeringRefusals": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "autoResolvedAttributes": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "blockers": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "createdAt": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "createdBy": {
+                    "type": [
+                      "null",
+                      "object"
+                    ]
+                  },
+                  "description": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "isExecutable": {
+                    "type": "boolean"
+                  },
+                  "lastPrice": {
+                    "type": [
+                      "null",
+                      "object"
+                    ]
+                  },
+                  "moneyVerdict": {
+                    "type": [
+                      "null",
+                      "object"
+                    ]
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "openAttributes": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "planId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "presetId": {
+                    "format": "uuid",
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "productCount": {
+                    "type": "integer"
+                  },
+                  "products": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "projectGroupId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "projectGroupName": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "projectId": {
+                    "format": "uuid",
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "projectName": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "projection": {
+                    "type": [
+                      "null",
+                      "object"
+                    ]
+                  },
+                  "projectionToken": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "repairs": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "resolvedByUserAttributes": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "updatedAt": {
+                    "type": "string"
+                  },
+                  "updatedBy": {
+                    "type": [
+                      "null",
+                      "object"
+                    ]
+                  },
+                  "versionNo": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "isExecutable",
+                  "name",
+                  "planId",
+                  "productCount",
+                  "products",
+                  "projectGroupId",
+                  "repairs",
+                  "updatedAt",
+                  "versionNo"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              }
+            },
+            "required": [
+              "plan"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "a failed call (isError): follow the hint",
+            "properties": {
+              "code": {
+                "description": "USAGE, AUTH, TIMEOUT, ORDER_FAILED, UNKNOWN, or the platform's refusal code (NOT_FOUND, CONFLICT, PLAN_NOT_EXECUTABLE, PLAN_CHANGED, …)",
+                "type": "string"
+              },
+              "details": {
+                "additionalProperties": true,
+                "description": "more about the failure, for example idempotencyKey, orderId, status (HTTP) or reason",
+                "type": "object"
+              },
+              "hint": {
+                "description": "what to do next",
+                "type": "string"
+              },
+              "message": {
+                "description": "what went wrong",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "hint"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "title": "Save a plan"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Delete a saved plan. A plan holds no resources, so nothing else is touched; orders placed from it are kept. A plan that is gone already is NOT_FOUND. Needs MANAGE.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "planId": {
+            "description": "the saved plan's id",
+            "type": "string"
+          },
+          "project": {
+            "description": "the project's global UUID, from emma_projects_list; the call acts in it",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "planId",
+          "project"
+        ],
+        "type": "object"
+      },
+      "name": "emma_plan_delete",
+      "outputSchema": {
+        "anyOf": [
+          {
+            "properties": {
+              "deleted": {
+                "description": "always true",
+                "type": "boolean"
+              },
+              "planId": {
+                "description": "the deleted plan",
+                "type": "string"
+              }
+            },
+            "required": [
+              "planId",
+              "deleted"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "a failed call (isError): follow the hint",
+            "properties": {
+              "code": {
+                "description": "USAGE, AUTH, TIMEOUT, ORDER_FAILED, UNKNOWN, or the platform's refusal code (NOT_FOUND, CONFLICT, PLAN_NOT_EXECUTABLE, PLAN_CHANGED, …)",
+                "type": "string"
+              },
+              "details": {
+                "additionalProperties": true,
+                "description": "more about the failure, for example idempotencyKey, orderId, status (HTTP) or reason",
+                "type": "object"
+              },
+              "hint": {
+                "description": "what to do next",
+                "type": "string"
+              },
+              "message": {
+                "description": "what went wrong",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "hint"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "title": "Delete a plan"
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Show a saved deployment plan: its lines (with the prerequisites the platform added), its monthly price, limit verdicts, blockers, whether it can be ordered (isExecutable) and the projectionToken that ordering it takes.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "planId": {
+            "description": "the plan's id (planId of emma_plans_list)",
+            "type": "string"
+          },
+          "project": {
+            "description": "the project's global UUID, from emma_projects_list; the call acts in it",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "planId",
+          "project"
+        ],
+        "type": "object"
+      },
+      "name": "emma_plan_get",
+      "outputSchema": {
+        "anyOf": [
+          {
+            "properties": {
+              "plan": {
+                "description": "the plan: lines, projection (price in costDelta, limit verdict), blockers, isExecutable and projectionToken, which ordering it needs",
+                "properties": {
+                  "autoPeeringRefusals": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "autoResolvedAttributes": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "blockers": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "createdAt": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "createdBy": {
+                    "type": [
+                      "null",
+                      "object"
+                    ]
+                  },
+                  "description": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "isExecutable": {
+                    "type": "boolean"
+                  },
+                  "lastPrice": {
+                    "type": [
+                      "null",
+                      "object"
+                    ]
+                  },
+                  "moneyVerdict": {
+                    "type": [
+                      "null",
+                      "object"
+                    ]
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "openAttributes": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "planId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "presetId": {
+                    "format": "uuid",
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "productCount": {
+                    "type": "integer"
+                  },
+                  "products": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "projectGroupId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "projectGroupName": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "projectId": {
+                    "format": "uuid",
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "projectName": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "projection": {
+                    "type": [
+                      "null",
+                      "object"
+                    ]
+                  },
+                  "projectionToken": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "repairs": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "resolvedByUserAttributes": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "updatedAt": {
+                    "type": "string"
+                  },
+                  "updatedBy": {
+                    "type": [
+                      "null",
+                      "object"
+                    ]
+                  },
+                  "versionNo": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "isExecutable",
+                  "name",
+                  "planId",
+                  "productCount",
+                  "products",
+                  "projectGroupId",
+                  "repairs",
+                  "updatedAt",
+                  "versionNo"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              }
+            },
+            "required": [
+              "plan"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "a failed call (isError): follow the hint",
+            "properties": {
+              "code": {
+                "description": "USAGE, AUTH, TIMEOUT, ORDER_FAILED, UNKNOWN, or the platform's refusal code (NOT_FOUND, CONFLICT, PLAN_NOT_EXECUTABLE, PLAN_CHANGED, …)",
+                "type": "string"
+              },
+              "details": {
+                "additionalProperties": true,
+                "description": "more about the failure, for example idempotencyKey, orderId, status (HTTP) or reason",
+                "type": "object"
+              },
+              "hint": {
+                "description": "what to do next",
+                "type": "string"
+              },
+              "message": {
+                "description": "what went wrong",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "hint"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "title": "Get a plan"
+    },
+    {
+      "annotations": {
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "PAID: order a saved plan. It provisions what the plan holds and the project is billed for it at the plan's price; ask the user to confirm the price first. projectionToken must be the plan's as shown: a plan that changed since is PLAN_CHANGED with details.plan (show it, then order with its new token); one that cannot be ordered is PLAN_NOT_EXECUTABLE with details.blockers. The order is returned at once: follow it with emma_order_wait. UNKNOWN with details.idempotencyKey means it may have been placed: check emma_orders_list, or call again with that idempotencyKey, never without it. Needs MANAGE.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "idempotencyKey": {
+            "description": "a UUID; only to replay an order whose outcome was UNKNOWN: pass details.idempotencyKey",
+            "type": "string"
+          },
+          "planId": {
+            "description": "the saved plan's id",
+            "type": "string"
+          },
+          "project": {
+            "description": "the project's global UUID, from emma_projects_list; the call acts in it",
+            "format": "uuid",
+            "type": "string"
+          },
+          "projectionToken": {
+            "description": "the plan's projectionToken as you showed it (emma_plan_create, emma_plan_get)",
+            "type": "string"
+          }
+        },
+        "required": [
+          "planId",
+          "projectionToken",
+          "project"
+        ],
+        "type": "object"
+      },
+      "name": "emma_plan_order",
+      "outputSchema": {
+        "anyOf": [
+          {
+            "properties": {
+              "order": {
+                "description": "the accepted order: orderId, status and the instances it touches with the action on each; follow it with emma_order_wait",
+                "properties": {
+                  "acceptedAt": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "autoPeeringRefusals": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "orderId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "productInstances": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "status": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "orderId",
+                  "status"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              }
+            },
+            "required": [
+              "order"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "a failed call (isError): follow the hint",
+            "properties": {
+              "code": {
+                "description": "USAGE, AUTH, TIMEOUT, ORDER_FAILED, UNKNOWN, or the platform's refusal code (NOT_FOUND, CONFLICT, PLAN_NOT_EXECUTABLE, PLAN_CHANGED, …)",
+                "type": "string"
+              },
+              "details": {
+                "additionalProperties": true,
+                "description": "more about the failure, for example idempotencyKey, orderId, status (HTTP) or reason",
+                "type": "object"
+              },
+              "hint": {
+                "description": "what to do next",
+                "type": "string"
+              },
+              "message": {
+                "description": "what went wrong",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "hint"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "title": "Order a plan (paid)"
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "List the deployment plans saved in this project, a page at a time: id, name, product count and last price. Read one with emma_plan_get.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "nextCursor of the previous page; limit is then the previous page's",
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "description": "plans per page, 1–100 (default 20)",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "project": {
+            "description": "the project's global UUID, from emma_projects_list; the call acts in it",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "type": "object"
+      },
+      "name": "emma_plans_list",
+      "outputSchema": {
+        "anyOf": [
+          {
+            "properties": {
+              "items": {
+                "description": "the saved plans; planId is what emma_plan_get takes",
+                "items": {
+                  "properties": {
+                    "createdAt": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "createdBy": {
+                      "type": [
+                        "null",
+                        "object"
+                      ]
+                    },
+                    "description": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "lastPrice": {
+                      "type": [
+                        "null",
+                        "object"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "planId": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "presetId": {
+                      "format": "uuid",
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "productCount": {
+                      "type": "integer"
+                    },
+                    "projectGroupId": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "projectGroupName": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "projectId": {
+                      "format": "uuid",
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "projectName": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "updatedAt": {
+                      "type": "string"
+                    },
+                    "updatedBy": {
+                      "type": [
+                        "null",
+                        "object"
+                      ]
+                    },
+                    "versionNo": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "planId",
+                    "productCount",
+                    "projectGroupId",
+                    "updatedAt",
+                    "versionNo"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "nextCursor": {
+                "description": "the cursor of the next page; absent on the last page",
+                "type": "string"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "a failed call (isError): follow the hint",
+            "properties": {
+              "code": {
+                "description": "USAGE, AUTH, TIMEOUT, ORDER_FAILED, UNKNOWN, or the platform's refusal code (NOT_FOUND, CONFLICT, PLAN_NOT_EXECUTABLE, PLAN_CHANGED, …)",
+                "type": "string"
+              },
+              "details": {
+                "additionalProperties": true,
+                "description": "more about the failure, for example idempotencyKey, orderId, status (HTTP) or reason",
+                "type": "object"
+              },
+              "hint": {
+                "description": "what to do next",
+                "type": "string"
+              },
+              "message": {
+                "description": "what went wrong",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "hint"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "title": "List plans"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Save a new preset (an order configuration, workflow or tag directory) pinned to product versions: productId and nodeVersionIds of emma_product_get. Without a scope it is placed in this project. presetKey is unique for good: after UNKNOWN check emma_presets_list with that key. Orders nothing. Needs MANAGE.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "preset": {
+            "description": "the preset",
+            "properties": {
+              "definition": {
+                "properties": {
+                  "products": {
+                    "items": {
+                      "properties": {
+                        "nodeVersionIds": {
+                          "items": {
+                            "type": "string"
+                          },
+                          "type": "array"
+                        },
+                        "productId": {
+                          "type": "string"
+                        },
+                        "productKey": {
+                          "type": "string"
+                        },
+                        "scopeType": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "productKey",
+                        "productId",
+                        "nodeVersionIds",
+                        "scopeType"
+                      ],
+                      "type": "object"
+                    },
+                    "type": "array"
+                  }
+                },
+                "required": [
+                  "products"
+                ],
+                "type": "object"
+              },
+              "description": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              },
+              "presetKey": {
+                "type": "string"
+              },
+              "presetType": {
+                "enum": [
+                  "ORDER_TEMPLATE",
+                  "WORKFLOW",
+                  "TAG_DIRECTORY"
+                ],
+                "type": "string"
+              },
+              "scopeId": {
+                "type": "string"
+              },
+              "scopeLevel": {
+                "description": "default PROJECT, this project",
+                "type": "string"
+              }
+            },
+            "required": [
+              "presetKey",
+              "presetType",
+              "name",
+              "definition"
+            ],
+            "type": "object"
+          },
+          "project": {
+            "description": "the project's global UUID, from emma_projects_list; the call acts in it",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "preset",
+          "project"
+        ],
+        "type": "object"
+      },
+      "name": "emma_preset_create",
+      "outputSchema": {
+        "anyOf": [
+          {
+            "properties": {
+              "preset": {
+                "description": "the preset at its current version, with its definition",
+                "properties": {
+                  "catalogValidatedAt": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "cleanupOrderIds": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "clonedFromVersionNo": {
+                    "type": [
+                      "null",
+                      "integer"
+                    ]
+                  },
+                  "createdAt": {
+                    "type": "string"
+                  },
+                  "createdBy": {
+                    "type": "string"
+                  },
+                  "definition": {
+                    "type": "object"
+                  },
+                  "deletedAt": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "deletedBy": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "deprecatedAt": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "description": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "draftRevision": {
+                    "type": [
+                      "null",
+                      "integer"
+                    ]
+                  },
+                  "draftVersionNo": {
+                    "type": [
+                      "null",
+                      "integer"
+                    ]
+                  },
+                  "isDeployable": {
+                    "type": "boolean"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "needsRevalidation": {
+                    "type": "boolean"
+                  },
+                  "offeredRoutes": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "parentPresetId": {
+                    "format": "uuid",
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "presetId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "presetKey": {
+                    "type": "string"
+                  },
+                  "presetType": {
+                    "type": "string"
+                  },
+                  "price": {
+                    "type": [
+                      "null",
+                      "object"
+                    ]
+                  },
+                  "publishedAt": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "publishedBy": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "publishedVersionNo": {
+                    "type": [
+                      "null",
+                      "integer"
+                    ]
+                  },
+                  "savedPrompt": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "scopeId": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "scopeLevel": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "secretsChanged": {
+                    "type": "boolean"
+                  },
+                  "tags": {
+                    "type": "object"
+                  },
+                  "undeployableReason": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "updatedAt": {
+                    "type": "string"
+                  },
+                  "updatedBy": {
+                    "type": "string"
+                  },
+                  "versionId": {
+                    "format": "uuid",
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "versionNo": {
+                    "type": "integer"
+                  },
+                  "versionStatus": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "catalogValidatedAt",
+                  "cleanupOrderIds",
+                  "clonedFromVersionNo",
+                  "createdAt",
+                  "createdBy",
+                  "definition",
+                  "deletedAt",
+                  "deletedBy",
+                  "deprecatedAt",
+                  "description",
+                  "draftRevision",
+                  "draftVersionNo",
+                  "isDeployable",
+                  "name",
+                  "needsRevalidation",
+                  "parentPresetId",
+                  "presetId",
+                  "presetKey",
+                  "presetType",
+                  "price",
+                  "publishedAt",
+                  "publishedBy",
+                  "publishedVersionNo",
+                  "savedPrompt",
+                  "scopeId",
+                  "scopeLevel",
+                  "secretsChanged",
+                  "tags",
+                  "undeployableReason",
+                  "updatedAt",
+                  "updatedBy",
+                  "versionNo",
+                  "versionStatus"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              }
+            },
+            "required": [
+              "preset"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "a failed call (isError): follow the hint",
+            "properties": {
+              "code": {
+                "description": "USAGE, AUTH, TIMEOUT, ORDER_FAILED, UNKNOWN, or the platform's refusal code (NOT_FOUND, CONFLICT, PLAN_NOT_EXECUTABLE, PLAN_CHANGED, …)",
+                "type": "string"
+              },
+              "details": {
+                "additionalProperties": true,
+                "description": "more about the failure, for example idempotencyKey, orderId, status (HTTP) or reason",
+                "type": "object"
+              },
+              "hint": {
+                "description": "what to do next",
+                "type": "string"
+              },
+              "message": {
+                "description": "what went wrong",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "hint"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "title": "Save a preset"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Delete a preset. Orders already placed from it are untouched. A preset that is gone already is NOT_FOUND. Needs MANAGE.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "presetId": {
+            "description": "the preset's id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "presetId"
+        ],
+        "type": "object"
+      },
+      "name": "emma_preset_delete",
+      "outputSchema": {
+        "anyOf": [
+          {
+            "properties": {
+              "deleted": {
+                "description": "always true",
+                "type": "boolean"
+              },
+              "presetId": {
+                "description": "the deleted preset",
+                "type": "string"
+              }
+            },
+            "required": [
+              "presetId",
+              "deleted"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "a failed call (isError): follow the hint",
+            "properties": {
+              "code": {
+                "description": "USAGE, AUTH, TIMEOUT, ORDER_FAILED, UNKNOWN, or the platform's refusal code (NOT_FOUND, CONFLICT, PLAN_NOT_EXECUTABLE, PLAN_CHANGED, …)",
+                "type": "string"
+              },
+              "details": {
+                "additionalProperties": true,
+                "description": "more about the failure, for example idempotencyKey, orderId, status (HTTP) or reason",
+                "type": "object"
+              },
+              "hint": {
+                "description": "what to do next",
+                "type": "string"
+              },
+              "message": {
+                "description": "what went wrong",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "hint"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "title": "Delete a preset"
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Show a preset at its current version: key, type, scope, whether it can be deployed and its definition (the product lines it pins).",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "presetId": {
+            "description": "the preset's id (presetId of emma_presets_list)",
+            "type": "string"
+          }
+        },
+        "required": [
+          "presetId"
+        ],
+        "type": "object"
+      },
+      "name": "emma_preset_get",
+      "outputSchema": {
+        "anyOf": [
+          {
+            "properties": {
+              "preset": {
+                "description": "the preset at its current version, with its definition",
+                "properties": {
+                  "catalogValidatedAt": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "cleanupOrderIds": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "clonedFromVersionNo": {
+                    "type": [
+                      "null",
+                      "integer"
+                    ]
+                  },
+                  "createdAt": {
+                    "type": "string"
+                  },
+                  "createdBy": {
+                    "type": "string"
+                  },
+                  "definition": {
+                    "type": "object"
+                  },
+                  "deletedAt": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "deletedBy": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "deprecatedAt": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "description": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "draftRevision": {
+                    "type": [
+                      "null",
+                      "integer"
+                    ]
+                  },
+                  "draftVersionNo": {
+                    "type": [
+                      "null",
+                      "integer"
+                    ]
+                  },
+                  "isDeployable": {
+                    "type": "boolean"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "needsRevalidation": {
+                    "type": "boolean"
+                  },
+                  "offeredRoutes": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "parentPresetId": {
+                    "format": "uuid",
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "presetId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "presetKey": {
+                    "type": "string"
+                  },
+                  "presetType": {
+                    "type": "string"
+                  },
+                  "price": {
+                    "type": [
+                      "null",
+                      "object"
+                    ]
+                  },
+                  "publishedAt": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "publishedBy": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "publishedVersionNo": {
+                    "type": [
+                      "null",
+                      "integer"
+                    ]
+                  },
+                  "savedPrompt": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "scopeId": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "scopeLevel": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "secretsChanged": {
+                    "type": "boolean"
+                  },
+                  "tags": {
+                    "type": "object"
+                  },
+                  "undeployableReason": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "updatedAt": {
+                    "type": "string"
+                  },
+                  "updatedBy": {
+                    "type": "string"
+                  },
+                  "versionId": {
+                    "format": "uuid",
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "versionNo": {
+                    "type": "integer"
+                  },
+                  "versionStatus": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "catalogValidatedAt",
+                  "cleanupOrderIds",
+                  "clonedFromVersionNo",
+                  "createdAt",
+                  "createdBy",
+                  "definition",
+                  "deletedAt",
+                  "deletedBy",
+                  "deprecatedAt",
+                  "description",
+                  "draftRevision",
+                  "draftVersionNo",
+                  "isDeployable",
+                  "name",
+                  "needsRevalidation",
+                  "parentPresetId",
+                  "presetId",
+                  "presetKey",
+                  "presetType",
+                  "price",
+                  "publishedAt",
+                  "publishedBy",
+                  "publishedVersionNo",
+                  "savedPrompt",
+                  "scopeId",
+                  "scopeLevel",
+                  "secretsChanged",
+                  "tags",
+                  "undeployableReason",
+                  "updatedAt",
+                  "updatedBy",
+                  "versionNo",
+                  "versionStatus"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              }
+            },
+            "required": [
+              "preset"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "a failed call (isError): follow the hint",
+            "properties": {
+              "code": {
+                "description": "USAGE, AUTH, TIMEOUT, ORDER_FAILED, UNKNOWN, or the platform's refusal code (NOT_FOUND, CONFLICT, PLAN_NOT_EXECUTABLE, PLAN_CHANGED, …)",
+                "type": "string"
+              },
+              "details": {
+                "additionalProperties": true,
+                "description": "more about the failure, for example idempotencyKey, orderId, status (HTTP) or reason",
+                "type": "object"
+              },
+              "hint": {
+                "description": "what to do next",
+                "type": "string"
+              },
+              "message": {
+                "description": "what went wrong",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "hint"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "title": "Get a preset"
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "List the presets the server's app can see, a page at a time: saved order configurations (ORDER_TEMPLATE), workflows (WORKFLOW) and the company's tag directory (TAG_DIRECTORY), pinned to product versions. Deleted presets only with statuses DELETED.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "nextCursor of the previous page; limit is then the previous page's",
+            "type": "string"
+          },
+          "key": {
+            "description": "keep the preset with this presetKey",
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "description": "presets per page, 1–100 (default 20)",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "statuses": {
+            "description": "keep presets with versions in these states; deleted presets only when DELETED is asked for",
+            "items": {
+              "enum": [
+                "DRAFT",
+                "PUBLISHED",
+                "DELETED"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          },
+          "types": {
+            "description": "keep presets of these types",
+            "items": {
+              "enum": [
+                "ORDER_TEMPLATE",
+                "WORKFLOW",
+                "TAG_DIRECTORY"
+              ],
+              "type": "string"
+            },
+            "type": [
+              "null",
+              "array"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "name": "emma_presets_list",
+      "outputSchema": {
+        "anyOf": [
+          {
+            "properties": {
+              "items": {
+                "description": "the presets, each at its current version with its definition",
+                "items": {
+                  "properties": {
+                    "catalogValidatedAt": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "cleanupOrderIds": {
+                      "type": [
+                        "null",
+                        "array"
+                      ]
+                    },
+                    "clonedFromVersionNo": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ]
+                    },
+                    "createdAt": {
+                      "type": "string"
+                    },
+                    "createdBy": {
+                      "type": "string"
+                    },
+                    "definition": {
+                      "type": "object"
+                    },
+                    "deletedAt": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "deletedBy": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "deprecatedAt": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "description": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "draftRevision": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ]
+                    },
+                    "draftVersionNo": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ]
+                    },
+                    "isDeployable": {
+                      "type": "boolean"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "needsRevalidation": {
+                      "type": "boolean"
+                    },
+                    "offeredRoutes": {
+                      "type": [
+                        "null",
+                        "array"
+                      ]
+                    },
+                    "parentPresetId": {
+                      "format": "uuid",
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "presetId": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "presetKey": {
+                      "type": "string"
+                    },
+                    "presetType": {
+                      "type": "string"
+                    },
+                    "price": {
+                      "type": [
+                        "null",
+                        "object"
+                      ]
+                    },
+                    "publishedAt": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "publishedBy": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "publishedVersionNo": {
+                      "type": [
+                        "null",
+                        "integer"
+                      ]
+                    },
+                    "savedPrompt": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "scopeId": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "scopeLevel": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "secretsChanged": {
+                      "type": "boolean"
+                    },
+                    "tags": {
+                      "type": "object"
+                    },
+                    "undeployableReason": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "updatedAt": {
+                      "type": "string"
+                    },
+                    "updatedBy": {
+                      "type": "string"
+                    },
+                    "versionId": {
+                      "format": "uuid",
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "versionNo": {
+                      "type": "integer"
+                    },
+                    "versionStatus": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "catalogValidatedAt",
+                    "cleanupOrderIds",
+                    "clonedFromVersionNo",
+                    "createdAt",
+                    "createdBy",
+                    "definition",
+                    "deletedAt",
+                    "deletedBy",
+                    "deprecatedAt",
+                    "description",
+                    "draftRevision",
+                    "draftVersionNo",
+                    "isDeployable",
+                    "name",
+                    "needsRevalidation",
+                    "parentPresetId",
+                    "presetId",
+                    "presetKey",
+                    "presetType",
+                    "price",
+                    "publishedAt",
+                    "publishedBy",
+                    "publishedVersionNo",
+                    "savedPrompt",
+                    "scopeId",
+                    "scopeLevel",
+                    "secretsChanged",
+                    "tags",
+                    "undeployableReason",
+                    "updatedAt",
+                    "updatedBy",
+                    "versionNo",
+                    "versionStatus"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "nextCursor": {
+                "description": "the cursor of the next page; absent on the last page",
+                "type": "string"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "a failed call (isError): follow the hint",
+            "properties": {
+              "code": {
+                "description": "USAGE, AUTH, TIMEOUT, ORDER_FAILED, UNKNOWN, or the platform's refusal code (NOT_FOUND, CONFLICT, PLAN_NOT_EXECUTABLE, PLAN_CHANGED, …)",
+                "type": "string"
+              },
+              "details": {
+                "additionalProperties": true,
+                "description": "more about the failure, for example idempotencyKey, orderId, status (HTTP) or reason",
+                "type": "object"
+              },
+              "hint": {
+                "description": "what to do next",
+                "type": "string"
+              },
+              "message": {
+                "description": "what went wrong",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "hint"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "title": "List presets"
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Show a product, the definition of each of its attributes and their JSON Schema (the attributes of a plan line). With shapes, also list the valid combinations of some of its attributes in this project (for example the cpuCount and ramSizeMb pairs a virtual machine can have), narrowed by shapes.where.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "description": "the productKey, for example virtual-machine",
+            "type": "string"
+          },
+          "project": {
+            "description": "the project's global UUID, from emma_projects_list; the call acts in it",
+            "format": "uuid",
+            "type": "string"
+          },
+          "shapes": {
+            "additionalProperties": false,
+            "description": "also list the valid combinations (shapes) of some attributes in this project; needs MANAGE",
+            "properties": {
+              "attributes": {
+                "description": "attributes to combine, at most 8 (default: the price-defining sizes, such as cpuCount and ramSizeMb)",
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "where": {
+                "additionalProperties": true,
+                "description": "keep the shapes with these values, attribute key to value; an attribute is combined or selected, not both",
+                "type": "object"
+              }
+            },
+            "type": [
+              "null",
+              "object"
+            ]
+          }
+        },
+        "required": [
+          "key",
+          "project"
+        ],
+        "type": "object"
+      },
+      "name": "emma_product_get",
+      "outputSchema": {
+        "anyOf": [
+          {
+            "properties": {
+              "product": {
+                "description": "the product and the definition of each of its attributes",
+                "properties": {
+                  "attributes": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "description": {
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "nodeVersionId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "productId": {
+                    "format": "uuid",
+                    "type": [
+                      "null",
+                      "string"
+                    ]
+                  },
+                  "productKey": {
+                    "type": "string"
+                  },
+                  "scopeLevels": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  }
+                },
+                "required": [
+                  "attributes",
+                  "name",
+                  "nodeVersionId",
+                  "productKey",
+                  "scopeLevels"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "schema": {
+                "description": "JSON Schema (2020-12) of the attributes object of a plan line of this product; x-emma-price-defining marks the attributes that change the price",
+                "properties": {
+                  "$schema": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "properties": {
+                    "type": "object"
+                  },
+                  "required": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "title": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "$schema",
+                  "title",
+                  "type",
+                  "properties",
+                  "required",
+                  "additionalProperties"
+                ],
+                "type": "object"
+              },
+              "shapes": {
+                "description": "the first 100 valid combinations of the attributes asked for, when shapes was given",
+                "properties": {
+                  "attributes": {
+                    "description": "the attributes combined",
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "items": {
+                    "description": "the combinations, one object of attribute key to value each",
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  },
+                  "total": {
+                    "description": "how many combinations there are in all",
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "attributes",
+                  "items",
+                  "total"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              }
+            },
+            "required": [
+              "product",
+              "schema"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "a failed call (isError): follow the hint",
+            "properties": {
+              "code": {
+                "description": "USAGE, AUTH, TIMEOUT, ORDER_FAILED, UNKNOWN, or the platform's refusal code (NOT_FOUND, CONFLICT, PLAN_NOT_EXECUTABLE, PLAN_CHANGED, …)",
+                "type": "string"
+              },
+              "details": {
+                "additionalProperties": true,
+                "description": "more about the failure, for example idempotencyKey, orderId, status (HTTP) or reason",
+                "type": "object"
+              },
+              "hint": {
+                "description": "what to do next",
+                "type": "string"
+              },
+              "message": {
+                "description": "what went wrong",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "hint"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "title": "Get a product"
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Build a starter plan for a product with its whole topology: its line, the products created with it (a virtual machine's volume) and its prerequisites (subnet, security group, network…), linked, with the values the platform settled and the provider account filled. Saves nothing; needs MANAGE. provider and location place it (take them from emma_cheapest); attributes set values of the product's own line (for example providerComputeType from emma_compute_types, which also fills the cpuType, cpuCount and ramSizeMb it fixes). needs lists the values still to fill, a machine's SSH key (customerKey) and a new subnetwork's addressSpace among them. use links a running instance (for example an existing subnet) instead of creating it.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "attributes": {
+            "additionalProperties": true,
+            "description": "values of the product's own line, sent to the platform, which derives the other lines from them (for example providerComputeType)",
+            "type": "object"
+          },
+          "key": {
+            "description": "the productKey, for example virtual-machine",
+            "type": "string"
+          },
+          "location": {
+            "description": "location code (hel1, eu-west-3) or id at provider; with provider",
+            "type": "string"
+          },
+          "name": {
+            "description": "plan and instance name (default KEY-xxxxxx); the other lines are NAME-THEIRKEY",
+            "type": "string"
+          },
+          "project": {
+            "description": "the project's global UUID, from emma_projects_list; the call acts in it",
+            "format": "uuid",
+            "type": "string"
+          },
+          "provider": {
+            "description": "provider code, for example HETZNER; with location, places the plan",
+            "type": "string"
+          },
+          "use": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "productKey to the id of a running instance of it, linked to instead of creating that line (and what only it needed)",
+            "type": "object"
+          }
+        },
+        "required": [
+          "key",
+          "project"
+        ],
+        "type": "object"
+      },
+      "name": "emma_product_template",
+      "outputSchema": {
+        "anyOf": [
+          {
+            "properties": {
+              "needs": {
+                "description": "the values still to fill, each a \u003crequired: …\u003e placeholder in plan; empty when the plan can be sent as is",
+                "items": {
+                  "properties": {
+                    "attribute": {
+                      "description": "the attribute key",
+                      "type": "string"
+                    },
+                    "expect": {
+                      "description": "the placeholder: \u003crequired: TYPE\u003e or \u003crequired: TYPE, one of A|B\u003e",
+                      "type": "string"
+                    },
+                    "path": {
+                      "description": "where the value goes: products[N].attributes.KEY",
+                      "type": "string"
+                    },
+                    "productKey": {
+                      "description": "the product of the line",
+                      "type": "string"
+                    },
+                    "role": {
+                      "description": "what the line is for: the product asked for, created with products[N], needed by products[N]",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "path",
+                    "productKey",
+                    "attribute",
+                    "expect",
+                    "role"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "plan": {
+                "description": "the plan: name and products, the product's line first, then what the platform says it needs, linked by ephemeralId",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "products": {
+                    "type": [
+                      "null",
+                      "array"
+                    ]
+                  }
+                },
+                "required": [
+                  "name",
+                  "products"
+                ],
+                "type": [
+                  "null",
+                  "object"
+                ]
+              },
+              "reused": {
+                "description": "the running instances the plan links to instead of creating them",
+                "items": {
+                  "properties": {
+                    "by": {
+                      "description": "who chose it: use, or the platform",
+                      "type": "string"
+                    },
+                    "instanceId": {
+                      "type": "string"
+                    },
+                    "productKey": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "productKey",
+                    "instanceId",
+                    "by"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              }
+            },
+            "required": [
+              "plan",
+              "needs",
+              "reused"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "a failed call (isError): follow the hint",
+            "properties": {
+              "code": {
+                "description": "USAGE, AUTH, TIMEOUT, ORDER_FAILED, UNKNOWN, or the platform's refusal code (NOT_FOUND, CONFLICT, PLAN_NOT_EXECUTABLE, PLAN_CHANGED, …)",
+                "type": "string"
+              },
+              "details": {
+                "additionalProperties": true,
+                "description": "more about the failure, for example idempotencyKey, orderId, status (HTTP) or reason",
+                "type": "object"
+              },
+              "hint": {
+                "description": "what to do next",
+                "type": "string"
+              },
+              "message": {
+                "description": "what went wrong",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "hint"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "title": "Plan template of a product"
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "List the products the platform offers (network, virtual-machine, data-volume…), a page at a time. A product's productKey is the key of emma_product_get, emma_product_template, emma_compute_types and emma_cheapest.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "nextCursor of the previous page; limit is then the previous page's",
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "description": "products per page, 1–100 (default 20)",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "emma_products_list",
+      "outputSchema": {
+        "anyOf": [
+          {
+            "properties": {
+              "items": {
+                "description": "the products: productKey is what every other tool takes as key",
+                "items": {
+                  "properties": {
+                    "description": {
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "productId": {
+                      "format": "uuid",
+                      "type": [
+                        "null",
+                        "string"
+                      ]
+                    },
+                    "productKey": {
+                      "type": "string"
+                    },
+                    "scopeLevels": {
+                      "type": [
+                        "null",
+                        "array"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "productKey",
+                    "scopeLevels"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "nextCursor": {
+                "description": "the cursor of the next page; absent on the last page",
+                "type": "string"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "a failed call (isError): follow the hint",
+            "properties": {
+              "code": {
+                "description": "USAGE, AUTH, TIMEOUT, ORDER_FAILED, UNKNOWN, or the platform's refusal code (NOT_FOUND, CONFLICT, PLAN_NOT_EXECUTABLE, PLAN_CHANGED, …)",
+                "type": "string"
+              },
+              "details": {
+                "additionalProperties": true,
+                "description": "more about the failure, for example idempotencyKey, orderId, status (HTTP) or reason",
+                "type": "object"
+              },
+              "hint": {
+                "description": "what to do next",
+                "type": "string"
+              },
+              "message": {
+                "description": "what went wrong",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "hint"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "title": "List products"
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "List the projects the signed-in user can reach, a page at a time. A project's id is the project argument of every tool that acts in a project.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "cursor": {
+            "description": "nextCursor of the previous page; limit is then the previous page's",
+            "type": "string"
+          },
+          "limit": {
+            "default": 20,
+            "description": "projects per page, 1–100 (default 20)",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "emma_projects_list",
+      "outputSchema": {
+        "anyOf": [
+          {
+            "properties": {
+              "items": {
+                "description": "the projects: id is the project argument of every tool that acts in a project",
+                "items": {
+                  "properties": {
+                    "createdAt": {
+                      "description": "when the project was created (RFC 3339)",
+                      "type": "string"
+                    },
+                    "description": {
+                      "description": "the project's description",
+                      "type": "string"
+                    },
+                    "id": {
+                      "description": "the project's global UUID: the project argument of the other tools",
+                      "type": "string"
+                    },
+                    "name": {
+                      "description": "the project's name",
+                      "type": "string"
+                    },
+                    "projectGroupId": {
+                      "description": "the project group's UUID",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "projectGroupId",
+                    "name"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "nextCursor": {
+                "description": "the cursor of the next page; absent on the last page",
+                "type": "string"
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "a failed call (isError): follow the hint",
+            "properties": {
+              "code": {
+                "description": "USAGE, AUTH, TIMEOUT, ORDER_FAILED, UNKNOWN, or the platform's refusal code (NOT_FOUND, CONFLICT, PLAN_NOT_EXECUTABLE, PLAN_CHANGED, …)",
+                "type": "string"
+              },
+              "details": {
+                "additionalProperties": true,
+                "description": "more about the failure, for example idempotencyKey, orderId, status (HTTP) or reason",
+                "type": "object"
+              },
+              "hint": {
+                "description": "what to do next",
+                "type": "string"
+              },
+              "message": {
+                "description": "what went wrong",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "hint"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "title": "List projects"
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "List, for every provider this project orders through and each of its connectors, the provider account an order there uses: the providerAccountId of a plan line. Where several accounts are connected, providerAccountIds lists them and a plan line must name one. Saves nothing; needs MANAGE.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "properties": {
+          "project": {
+            "description": "the project's global UUID, from emma_projects_list; the call acts in it",
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project"
+        ],
+        "type": "object"
+      },
+      "name": "emma_provider_accounts",
+      "outputSchema": {
+        "anyOf": [
+          {
+            "properties": {
+              "items": {
+                "description": "per provider and connector: the providerAccountId a plan line carries, or the candidates when there are several",
+                "items": {
+                  "properties": {
+                    "accountRequired": {
+                      "type": "boolean"
+                    },
+                    "connectorName": {
+                      "type": "string"
+                    },
+                    "providerAccountId": {
+                      "type": "string"
+                    },
+                    "providerAccountIds": {
+                      "type": [
+                        "null",
+                        "array"
+                      ]
+                    },
+                    "providerCode": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "providerCode",
+                    "connectorName",
+                    "accountRequired",
+                    "providerAccountIds"
+                  ],
+                  "type": "object"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              }
+            },
+            "required": [
+              "items"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "a failed call (isError): follow the hint",
+            "properties": {
+              "code": {
+                "description": "USAGE, AUTH, TIMEOUT, ORDER_FAILED, UNKNOWN, or the platform's refusal code (NOT_FOUND, CONFLICT, PLAN_NOT_EXECUTABLE, PLAN_CHANGED, …)",
+                "type": "string"
+              },
+              "details": {
+                "additionalProperties": true,
+                "description": "more about the failure, for example idempotencyKey, orderId, status (HTTP) or reason",
+                "type": "object"
+              },
+              "hint": {
+                "description": "what to do next",
+                "type": "string"
+              },
+              "message": {
+                "description": "what went wrong",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "hint"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "title": "Provider accounts"
+    },
+    {
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Show the signed-in user the server acts as: company, user id, email, and the scopes granted at sign-in (mcp:write is needed for the write tools). Call it first to check the sign-in works; emma_projects_list lists the projects.",
+      "inputSchema": {
+        "additionalProperties": false,
+        "type": "object"
+      },
+      "name": "emma_whoami",
+      "outputSchema": {
+        "anyOf": [
+          {
+            "properties": {
+              "companyId": {
+                "description": "the company's global UUID",
+                "type": "string"
+              },
+              "email": {
+                "description": "the user's email",
+                "type": "string"
+              },
+              "scopes": {
+                "description": "what the user granted this client at sign-in: mcp:read, and mcp:write for the write tools",
+                "items": {
+                  "type": "string"
+                },
+                "type": [
+                  "null",
+                  "array"
+                ]
+              },
+              "userId": {
+                "description": "the user's id on the platform (claim uid)",
+                "type": "string"
+              }
+            },
+            "required": [
+              "companyId",
+              "userId",
+              "email",
+              "scopes"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "a failed call (isError): follow the hint",
+            "properties": {
+              "code": {
+                "description": "USAGE, AUTH, TIMEOUT, ORDER_FAILED, UNKNOWN, or the platform's refusal code (NOT_FOUND, CONFLICT, PLAN_NOT_EXECUTABLE, PLAN_CHANGED, …)",
+                "type": "string"
+              },
+              "details": {
+                "additionalProperties": true,
+                "description": "more about the failure, for example idempotencyKey, orderId, status (HTTP) or reason",
+                "type": "object"
+              },
+              "hint": {
+                "description": "what to do next",
+                "type": "string"
+              },
+              "message": {
+                "description": "what went wrong",
+                "type": "string"
+              }
+            },
+            "required": [
+              "code",
+              "message",
+              "hint"
+            ],
+            "type": "object"
+          }
+        ],
+        "type": "object"
+      },
+      "title": "Who am I"
+    }
+  ]
+}

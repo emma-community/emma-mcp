@@ -1,0 +1,258 @@
+{
+ "content": [
+  {
+   "description": "Transit, anchored on Connectivity Center(s).",
+   "name": "Connection",
+   "productId": "00000000-0000-4000-8000-000000000001",
+   "productKey": "connection",
+   "scopeLevels": [
+    "PROJECT",
+    "PROJECT_GROUP"
+   ]
+  },
+  {
+   "description": "Fabric attachment point; 0..N per macro-region.",
+   "name": "Connectivity Center",
+   "productId": "00000000-0000-4000-8000-000000000002",
+   "productKey": "connectivity-center",
+   "scopeLevels": [
+    "PROJECT",
+    "PROJECT_GROUP"
+   ]
+  },
+  {
+   "description": "The managed Kubernetes cluster's control plane as a separately billed product. It carries the control plane's invoice line; the plane itself is materialized by the k8s-control-plane resource the cluster contains. Not separately orderable -- an instance is created alongside its cluster.",
+   "name": "Control Plane",
+   "productId": "00000000-0000-4000-8000-000000000003",
+   "productKey": "kubernetes-control-plane",
+   "scopeLevels": [
+    "PROJECT"
+   ]
+  },
+  {
+   "description": "Provider-agnostic additional data volume product.",
+   "name": "Data Volume",
+   "productId": "00000000-0000-4000-8000-000000000004",
+   "productKey": "data-volume",
+   "scopeLevels": [
+    "PROJECT"
+   ]
+  },
+  {
+   "description": "Shared security-group egress rule product. AWS aggregates ordered rule products into aws-security-group egress_rules.",
+   "name": "Egress Rule",
+   "productId": "00000000-0000-4000-8000-000000000005",
+   "productKey": "sg-rule-egress",
+   "scopeLevels": [
+    "PROJECT"
+   ]
+  },
+  {
+   "description": "Platform SG rule piece: emma management IPs, any/any (the dev set; stage and prod have their own). ISOLATED/MULTICLOUD/CUSTOM.",
+   "name": "Emma Management Rule",
+   "productId": "00000000-0000-4000-8000-000000000006",
+   "productKey": "sg-rule-emma-management",
+   "scopeLevels": [
+    "PROJECT"
+   ]
+  },
+  {
+   "description": "Shared security-group ingress rule product. AWS aggregates ordered rule products into aws-security-group ingress_rules.",
+   "name": "Ingress Rule",
+   "productId": "00000000-0000-4000-8000-000000000007",
+   "productKey": "sg-rule-ingress",
+   "scopeLevels": [
+    "PROJECT"
+   ]
+  },
+  {
+   "description": "Managed Kubernetes cluster: one control plane, 1..20 node groups, 0..10 addons. Multi-provider — placement lives on the node group.",
+   "name": "Kubernetes Cluster",
+   "productId": "00000000-0000-4000-8000-000000000008",
+   "productKey": "kubernetes-cluster",
+   "scopeLevels": [
+    "PROJECT",
+    "PROJECT_GROUP"
+   ]
+  },
+  {
+   "description": "A set of Kubernetes worker nodes sharing scaling bounds, labels and taints, and an ordered list of VM configurations with placement for new nodes; existing workers keep their own virtual machine, except on a Cluster API group (version 4), where changing an entry's shape replaces the workers made from that entry. On a static group (scalingPolicy DISABLED) whose entries carry an id, the list is instead the group's node set, one entry per node: identical nodes are identical entries with distinct ids, removing an entry removes its node, and changing an entry's shape replaces that node only.",
+   "name": "Kubernetes Node Group",
+   "productId": "00000000-0000-4000-8000-000000000009",
+   "productKey": "kubernetes-node-group",
+   "scopeLevels": [
+    "PROJECT",
+    "PROJECT_GROUP"
+   ]
+  },
+  {
+   "description": "One Kubernetes worker node: the shared virtual-machine product plus its kube Node membership. The unit the autoscaler creates and deletes.",
+   "name": "Kubernetes Worker",
+   "productId": "00000000-0000-4000-8000-000000000010",
+   "productKey": "kubernetes-worker",
+   "scopeLevels": [
+    "PROJECT",
+    "PROJECT_GROUP"
+   ]
+  },
+  {
+   "description": "Platform SG rule piece: emma multi-cloud-network CIDRs, any/any. MULTICLOUD only.",
+   "name": "Multicloud CIDR Rule",
+   "productId": "00000000-0000-4000-8000-000000000011",
+   "productKey": "sg-rule-multicloud-cidr",
+   "scopeLevels": [
+    "PROJECT"
+   ]
+  },
+  {
+   "description": "Provider-agnostic network product.",
+   "name": "Network",
+   "productId": "00000000-0000-4000-8000-000000000012",
+   "productKey": "network",
+   "scopeLevels": [
+    "PROJECT",
+    "PROJECT_GROUP"
+   ]
+  },
+  {
+   "description": "Platform SG rule piece: permit all outbound (v4+v6). On every sg_template.",
+   "name": "Outbound All Rule",
+   "productId": "00000000-0000-4000-8000-000000000013",
+   "productKey": "sg-rule-outbound-all",
+   "scopeLevels": [
+    "PROJECT"
+   ]
+  },
+  {
+   "description": "Platform SG rule piece: RDP access tcp/3389 from anywhere (v4+v6). Gated vm_profile ∈ {COMPUTE, ESTORE, K8S_CLASSIC} — NOT os-gated: it attaches to LINUX and WINDOWS alike.",
+   "name": "RDP Rule",
+   "productId": "00000000-0000-4000-8000-000000000014",
+   "productKey": "sg-rule-rdp",
+   "scopeLevels": [
+    "PROJECT"
+   ]
+  },
+  {
+   "description": "Platform SG rule piece: SSH access tcp/22 from anywhere (v4+v6). ISOLATED/MULTICLOUD, both OSes.",
+   "name": "SSH Rule",
+   "productId": "00000000-0000-4000-8000-000000000015",
+   "productKey": "sg-rule-ssh",
+   "scopeLevels": [
+    "PROJECT"
+   ]
+  },
+  {
+   "description": "Shared security-group product. Provider-specific catalog edges decide whether a VM can attach it.",
+   "name": "Security Group",
+   "productId": "00000000-0000-4000-8000-000000000016",
+   "productKey": "security-group",
+   "scopeLevels": [
+    "PROJECT"
+   ]
+  },
+  {
+   "description": "The subnet: a provider subnet of a VPC, with its route table and interfaces. Requires a subnetwork.",
+   "name": "Subnet",
+   "productId": "00000000-0000-4000-8000-000000000017",
+   "productKey": "subnet",
+   "scopeLevels": [
+    "PROJECT",
+    "PROJECT_GROUP"
+   ]
+  },
+  {
+   "description": "A crash-consistent recovery point of a VM and its data volumes, taken while the VM runs: each disk is captured as after a power loss, one disk after another, with no filesystem freeze. Files at rest survive; an application writing at the time, such as a database, may need its own recovery. Add-on: cannot be ordered standalone, only created via VM.snapshot.",
+   "name": "VM Snapshot",
+   "productId": "00000000-0000-4000-8000-000000000018",
+   "productKey": "vm-snapshot",
+   "scopeLevels": [
+    "PROJECT"
+   ]
+  },
+  {
+   "description": "A private link between two VPCs of the same network on the same cloud. Free; data transfer is billed elsewhere.",
+   "name": "VPC peering",
+   "productId": "00000000-0000-4000-8000-000000000019",
+   "productKey": "vpc-peering",
+   "scopeLevels": [
+    "PROJECT",
+    "PROJECT_GROUP"
+   ]
+  },
+  {
+   "description": "Provider-agnostic virtual machine product.",
+   "name": "Virtual Machine",
+   "productId": "00000000-0000-4000-8000-000000000020",
+   "productKey": "virtual-machine",
+   "scopeLevels": [
+    "PROJECT"
+   ]
+  },
+  {
+   "description": "Owns the provider network realization (VPC object), one per instance, shared by many subnets.",
+   "name": "Virtual Network (VPC)",
+   "productId": "00000000-0000-4000-8000-000000000021",
+   "productKey": "subnetwork",
+   "scopeLevels": [
+    "PROJECT",
+    "PROJECT_GROUP"
+   ]
+  },
+  {
+   "description": "Provider-agnostic OS (boot) volume product.",
+   "name": "Volume",
+   "productId": "00000000-0000-4000-8000-000000000022",
+   "productKey": "volume",
+   "scopeLevels": [
+    "PROJECT"
+   ]
+  },
+  {
+   "description": "A hostname a customer workload is reachable at: an emma-issued default or a customer-owned name. Attachable to a Kubernetes cluster, and later to a virtual machine or an application.",
+   "name": "Web Domain",
+   "productId": "00000000-0000-4000-8000-000000000023",
+   "productKey": "web-domain",
+   "scopeLevels": [
+    "PROJECT"
+   ]
+  },
+  {
+   "description": "Platform SG rule piece: permit all inbound (v4+v6). DEFAULT template only.",
+   "name": "Wide Open Ingress Rule",
+   "productId": "00000000-0000-4000-8000-000000000024",
+   "productKey": "sg-rule-wide-open-in",
+   "scopeLevels": [
+    "PROJECT"
+   ]
+  },
+  {
+   "description": "Post-provision workflow product (bootstrap scripts over a VM).",
+   "name": "Workflow",
+   "productId": "00000000-0000-4000-8000-000000000025",
+   "productKey": "workflow",
+   "scopeLevels": [
+    "PROJECT"
+   ]
+  }
+ ],
+ "empty": false,
+ "first": true,
+ "last": true,
+ "number": 0,
+ "numberOfElements": 25,
+ "pageable": {
+  "offset": 0,
+  "pageNumber": 0,
+  "pageSize": 100,
+  "paged": true,
+  "unpaged": false
+ },
+ "size": 100,
+ "sort": {
+  "empty": false,
+  "sorted": true,
+  "unsorted": false
+ },
+ "totalElements": 25,
+ "totalPages": 1
+}

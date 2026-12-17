@@ -1,0 +1,23 @@
+{
+ "orderId": "00000000-0000-4000-8000-000000000109",
+ "status": "accepted",
+ "statusReason": null,
+ "orderType": "create",
+ "createdAt": "2026-11-30T18:04:02.094756Z",
+ "updatedAt": "2026-11-30T18:04:02.094756Z",
+ "origin": null,
+ "originRef": null,
+ "stage": "DEPLOYING",
+ "createdBy": {
+  "userUid": "00000000-0000-4000-8000-00000000010b"
+ },
+ "name": "sdk-b5-live",
+ "source": "PLAN",
+ "deploymentPlanId": "00000000-0000-4000-8000-00000000010c",
+ "resources": [
+  {
+   "productKey": "network",
+   "count": 1
+  }
+ ]
+}

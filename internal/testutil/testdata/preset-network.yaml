@@ -1,0 +1,11 @@
+# A preset of one network line; placed in the project when no scope is given.
+presetKey: cli-preset
+presetType: ORDER_TEMPLATE
+name: cli-preset
+description: a test preset
+definition:
+  products:
+    - productKey: network
+      scopeType: project
+      productId: 00000000-0000-4000-8000-000000000304
+      nodeVersionIds: [00000000-0000-4000-8000-000000000305]

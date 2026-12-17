@@ -1,0 +1,19 @@
+{
+  "attributes": [
+    {
+      "attributeKey": "tags",
+      "displayName": "Tags",
+      "isMandatory": false,
+      "isPriceDefining": false,
+      "valueType": "list"
+    }
+  ],
+  "description": "Platform SG rule piece: emma management IPs, any/any (the dev set; stage and prod have their own). ISOLATED/MULTICLOUD/CUSTOM.",
+  "name": "Emma Management Rule",
+  "nodeVersionId": "00000000-0000-4000-8000-000000000712",
+  "productId": "00000000-0000-4000-8000-00000000071a",
+  "productKey": "sg-rule-emma-management",
+  "scopeLevels": [
+    "PROJECT"
+  ]
+}

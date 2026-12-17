@@ -1,0 +1,14 @@
+{
+ "operations": [
+  {
+   "operationType": "DELETE",
+   "isImmediate": false,
+   "reversibilityClass": "DESTRUCTIVE",
+   "attributes": [],
+   "isEligible": true
+  }
+ ],
+ "unmappedOperationKinds": [
+  "update"
+ ]
+}

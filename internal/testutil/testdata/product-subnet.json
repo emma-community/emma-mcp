@@ -1,0 +1,134 @@
+{
+  "attributes": [
+    {
+      "attributeKey": "name",
+      "displayName": "Name",
+      "isMandatory": true,
+      "isPriceDefining": false,
+      "maxLength": 255,
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "connectorName",
+      "displayName": "Connector Name",
+      "isMandatory": true,
+      "isPriceDefining": true,
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "connectorVersion",
+      "defaultValue": "1.0.0",
+      "displayName": "Connector Version",
+      "isMandatory": false,
+      "isPriceDefining": false,
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "providerAccountId",
+      "displayName": "Provider Account",
+      "isMandatory": true,
+      "isPriceDefining": false,
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "locationId",
+      "displayName": "Location",
+      "isMandatory": false,
+      "isPriceDefining": false,
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "dataCenterName",
+      "displayName": "Data Center",
+      "isMandatory": true,
+      "isPriceDefining": false,
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "cidr",
+      "displayName": "Segment Prefix",
+      "isMandatory": false,
+      "isPriceDefining": false,
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "gateway",
+      "displayName": "Gateway",
+      "isMandatory": false,
+      "isPriceDefining": false,
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "internetAccess",
+      "defaultValue": "none",
+      "displayName": "Internet Access",
+      "isMandatory": false,
+      "isPriceDefining": false,
+      "permittedValues": [
+        {
+          "value": "public"
+        },
+        {
+          "value": "private"
+        },
+        {
+          "value": "none"
+        }
+      ],
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "availabilityZone",
+      "displayName": "Availability Zone",
+      "isMandatory": false,
+      "isPriceDefining": false,
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "prefixLength",
+      "displayName": "Prefix Length",
+      "isMandatory": false,
+      "isPriceDefining": false,
+      "valueMax": 32,
+      "valueMin": 1,
+      "valueType": "integer"
+    },
+    {
+      "attributeKey": "dns1",
+      "displayName": "DNS 1",
+      "isMandatory": false,
+      "isPriceDefining": false,
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "subnetId",
+      "displayName": "Existing Subnet ID",
+      "isMandatory": false,
+      "isPriceDefining": false,
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "dns2",
+      "displayName": "DNS 2",
+      "isMandatory": false,
+      "isPriceDefining": false,
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "tags",
+      "displayName": "Tags",
+      "isMandatory": false,
+      "isPriceDefining": false,
+      "valueType": "list"
+    }
+  ],
+  "description": "The subnet: a provider subnet of a VPC, with its route table and interfaces. Requires a subnetwork.",
+  "name": "Subnet",
+  "nodeVersionId": "00000000-0000-4000-8000-00000000070c",
+  "productId": "00000000-0000-4000-8000-000000000718",
+  "productKey": "subnet",
+  "scopeLevels": [
+    "PROJECT_GROUP",
+    "PROJECT"
+  ]
+}

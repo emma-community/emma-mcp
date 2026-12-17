@@ -1,0 +1,179 @@
+{
+  "attributes": [
+    {
+      "attributeKey": "providerAccountId",
+      "displayName": "Provider Account",
+      "isMandatory": true,
+      "isPriceDefining": false,
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "dataCenterName",
+      "displayName": "Data Center Name",
+      "isMandatory": false,
+      "isPriceDefining": false,
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "addressSpace",
+      "displayName": "Address Space",
+      "isMandatory": false,
+      "isPriceDefining": false,
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "mode",
+      "displayName": "Mode",
+      "isMandatory": false,
+      "isPriceDefining": false,
+      "permittedValues": [
+        {
+          "value": "public"
+        },
+        {
+          "value": "private"
+        }
+      ],
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "locationId",
+      "displayName": "Location",
+      "isMandatory": false,
+      "isPriceDefining": false,
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "name",
+      "displayName": "Name",
+      "isMandatory": true,
+      "isPriceDefining": false,
+      "maxLength": 255,
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "connectorName",
+      "displayName": "Connector Name",
+      "isMandatory": true,
+      "isPriceDefining": true,
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "autoPeering",
+      "defaultValue": false,
+      "displayName": "Auto Peering",
+      "isMandatory": false,
+      "isPriceDefining": false,
+      "valueType": "boolean"
+    },
+    {
+      "attributeKey": "connectorVersion",
+      "defaultValue": "1.0.0",
+      "displayName": "Connector Version",
+      "isMandatory": false,
+      "isPriceDefining": false,
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "peerNetworkId",
+      "displayName": "Peer Network ID",
+      "isMandatory": false,
+      "isPriceDefining": false,
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "networkId",
+      "displayName": "Network ID",
+      "isMandatory": false,
+      "isPriceDefining": false,
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "peerAddressSpace",
+      "displayName": "Peer Address Space",
+      "isMandatory": false,
+      "isPriceDefining": false,
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "vpnTermination",
+      "defaultValue": "none",
+      "displayName": "VPN Termination",
+      "isMandatory": false,
+      "isPriceDefining": false,
+      "permittedValues": [
+        {
+          "value": "none"
+        },
+        {
+          "value": "provider-managed"
+        },
+        {
+          "value": "emma-terminated"
+        }
+      ],
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "description",
+      "displayName": "Description",
+      "isMandatory": false,
+      "isPriceDefining": false,
+      "maxLength": 255,
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "prefixLength",
+      "displayName": "Prefix Length",
+      "isMandatory": false,
+      "isPriceDefining": false,
+      "valueMax": 32,
+      "valueMin": 1,
+      "valueType": "integer"
+    },
+    {
+      "attributeKey": "displayText",
+      "displayName": "Display Text",
+      "isMandatory": false,
+      "isPriceDefining": false,
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "dns1",
+      "displayName": "DNS 1",
+      "isMandatory": false,
+      "isPriceDefining": false,
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "dns2",
+      "displayName": "DNS 2",
+      "isMandatory": false,
+      "isPriceDefining": false,
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "networkDomain",
+      "displayName": "Network Domain",
+      "isMandatory": false,
+      "isPriceDefining": false,
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "tags",
+      "displayName": "Tags",
+      "isMandatory": false,
+      "isPriceDefining": false,
+      "valueType": "list"
+    }
+  ],
+  "description": "Owns the provider network realization (VPC object), one per instance, shared by many subnets.",
+  "name": "Virtual Network (VPC)",
+  "nodeVersionId": "00000000-0000-4000-8000-000000000710",
+  "productId": "00000000-0000-4000-8000-000000000719",
+  "productKey": "subnetwork",
+  "scopeLevels": [
+    "PROJECT_GROUP",
+    "PROJECT"
+  ]
+}

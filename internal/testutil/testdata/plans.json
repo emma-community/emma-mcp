@@ -1,0 +1,116 @@
+{
+ "content": [
+  {
+   "createdAt": "2026-11-30T17:39:25.574005Z",
+   "createdBy": {
+    "userUid": "00000000-0000-4000-8000-000000000030"
+   },
+   "name": "sdk-b4-live-e",
+   "planId": "00000000-0000-4000-8000-000000000029",
+   "productCount": 1,
+   "projectGroupId": "22222222-2222-4222-8222-222222222222",
+   "projectId": "33333333-3333-4333-8333-333333333333",
+   "updatedAt": "2026-11-30T17:39:26.060591Z",
+   "updatedBy": {
+    "userUid": "00000000-0000-4000-8000-000000000030"
+   },
+   "versionNo": 2
+  },
+  {
+   "createdAt": "2026-11-27T12:26:53.759980Z",
+   "createdBy": {
+    "userUid": "00000000-0000-4000-8000-000000000032"
+   },
+   "lastPrice": {
+    "confidence": "ESTIMATED",
+    "currency": "EUR",
+    "monthlyAmount": 219.59,
+    "pricedAt": "2026-11-27T12:31:05.739281Z"
+   },
+   "name": "plan-9a12",
+   "planId": "00000000-0000-4000-8000-000000000031",
+   "productCount": 15,
+   "projectGroupId": "22222222-2222-4222-8222-222222222222",
+   "projectId": "33333333-3333-4333-8333-333333333333",
+   "updatedAt": "2026-11-27T12:29:50.692765Z",
+   "updatedBy": {
+    "userUid": "00000000-0000-4000-8000-000000000032"
+   },
+   "versionNo": 2
+  },
+  {
+   "createdAt": "2026-11-27T12:25:32.597404Z",
+   "createdBy": {
+    "userUid": "00000000-0000-4000-8000-000000000032"
+   },
+   "name": "plan-1102",
+   "planId": "00000000-0000-4000-8000-000000000033",
+   "productCount": 7,
+   "projectGroupId": "22222222-2222-4222-8222-222222222222",
+   "projectId": "33333333-3333-4333-8333-333333333333",
+   "updatedAt": "2026-11-27T12:25:32.597404Z",
+   "updatedBy": {
+    "userUid": "00000000-0000-4000-8000-000000000032"
+   },
+   "versionNo": 1
+  },
+  {
+   "createdAt": "2026-11-27T12:21:55.849260Z",
+   "createdBy": {
+    "userUid": "00000000-0000-4000-8000-000000000032"
+   },
+   "name": "plan-d2b2",
+   "planId": "00000000-0000-4000-8000-000000000034",
+   "productCount": 7,
+   "projectGroupId": "22222222-2222-4222-8222-222222222222",
+   "projectId": "33333333-3333-4333-8333-333333333333",
+   "updatedAt": "2026-11-27T12:21:55.849260Z",
+   "updatedBy": {
+    "userUid": "00000000-0000-4000-8000-000000000032"
+   },
+   "versionNo": 1
+  },
+  {
+   "createdAt": "2026-11-13T13:54:20.372716Z",
+   "createdBy": {
+    "userUid": "00000000-0000-4000-8000-000000000032"
+   },
+   "lastPrice": {
+    "confidence": "ESTIMATED",
+    "currency": "EUR",
+    "monthlyAmount": 21.4049,
+    "pricedAt": "2026-11-26T21:19:11.157326Z"
+   },
+   "name": "plan-a302",
+   "planId": "00000000-0000-4000-8000-000000000035",
+   "productCount": 6,
+   "projectGroupId": "22222222-2222-4222-8222-222222222222",
+   "projectId": "33333333-3333-4333-8333-333333333333",
+   "updatedAt": "2026-11-13T13:55:46.629835Z",
+   "updatedBy": {
+    "userUid": "00000000-0000-4000-8000-000000000032"
+   },
+   "versionNo": 2
+  }
+ ],
+ "empty": false,
+ "first": true,
+ "last": true,
+ "number": 0,
+ "numberOfElements": 5,
+ "pageable": {
+  "offset": 0,
+  "pageNumber": 0,
+  "pageSize": 100,
+  "paged": true,
+  "unpaged": false
+ },
+ "size": 100,
+ "sort": {
+  "empty": false,
+  "sorted": true,
+  "unsorted": false
+ },
+ "totalElements": 5,
+ "totalPages": 1
+}

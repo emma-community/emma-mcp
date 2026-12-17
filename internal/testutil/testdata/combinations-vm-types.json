@@ -1,0 +1,175 @@
+{
+ "content": [
+  {
+   "values": [
+    {
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "attributeKey": "providerComputeType",
+     "value": "t3.small"
+    },
+    {
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "attributeKey": "cpuType",
+     "value": "SHARED"
+    },
+    {
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "attributeKey": "cpuCount",
+     "value": 2
+    },
+    {
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "attributeKey": "ramSizeMb",
+     "value": 4096
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "attributeKey": "providerComputeType",
+     "value": "t4g.small"
+    },
+    {
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "attributeKey": "cpuType",
+     "value": "SHARED"
+    },
+    {
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "attributeKey": "cpuCount",
+     "value": 2
+    },
+    {
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "attributeKey": "ramSizeMb",
+     "value": 4096
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "attributeKey": "providerComputeType",
+     "value": "t3.micro"
+    },
+    {
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "attributeKey": "cpuType",
+     "value": "SHARED"
+    },
+    {
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "attributeKey": "cpuCount",
+     "value": 1
+    },
+    {
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "attributeKey": "ramSizeMb",
+     "value": 2048
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "attributeKey": "providerComputeType",
+     "value": "t3.medium"
+    },
+    {
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "attributeKey": "cpuType",
+     "value": "SHARED"
+    },
+    {
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "attributeKey": "cpuCount",
+     "value": 2
+    },
+    {
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "attributeKey": "ramSizeMb",
+     "value": 4096
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "attributeKey": "providerComputeType",
+     "value": "c5.large"
+    },
+    {
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "attributeKey": "cpuType",
+     "value": "HPC"
+    },
+    {
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "attributeKey": "cpuCount",
+     "value": 2
+    },
+    {
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "attributeKey": "ramSizeMb",
+     "value": 8192
+    }
+   ]
+  },
+  {
+   "values": [
+    {
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "attributeKey": "providerComputeType",
+     "value": "t3.xlarge"
+    },
+    {
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "attributeKey": "cpuType",
+     "value": "SHARED"
+    },
+    {
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "attributeKey": "cpuCount",
+     "value": 8
+    },
+    {
+     "ephemeralId": "00000000-0000-4000-8000-000000000027",
+     "attributeKey": "ramSizeMb",
+     "value": 16384
+    }
+   ]
+  }
+ ],
+ "empty": false,
+ "first": true,
+ "last": true,
+ "number": 0,
+ "numberOfElements": 6,
+ "pageable": {
+  "offset": 0,
+  "pageNumber": 0,
+  "pageSize": 20,
+  "paged": true,
+  "unpaged": false
+ },
+ "resolvedProducts": [
+  {
+   "ephemeralId": "00000000-0000-4000-8000-000000000027",
+   "nodeVersionId": "00000000-0000-4000-8000-000000000028",
+   "productKey": "virtual-machine"
+  }
+ ],
+ "size": 20,
+ "sort": {
+  "empty": false,
+  "sorted": true,
+  "unsorted": false
+ },
+ "totalElements": 6,
+ "totalPages": 1
+}

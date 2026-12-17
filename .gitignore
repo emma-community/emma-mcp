@@ -1,0 +1,7 @@
+coverage.out
+*.test
+/emma-mcp
+/dist/
+.env
+.idea/
+.vscode/

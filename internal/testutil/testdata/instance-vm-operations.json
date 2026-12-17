@@ -1,0 +1,36 @@
+{
+ "operations": [
+  {
+   "operationType": "PAUSE",
+   "isImmediate": true,
+   "reversibilityClass": "REVERSIBLE",
+   "attributes": [],
+   "isEligible": true
+  },
+  {
+   "operationType": "RESUME",
+   "isImmediate": true,
+   "reversibilityClass": "REVERSIBLE",
+   "attributes": [],
+   "isEligible": false,
+   "ineligibilityReason": "WRONG_PRODUCT_STATE",
+   "requiredProductState": "POWERED_OFF"
+  },
+  {
+   "operationType": "REBOOT",
+   "isImmediate": true,
+   "reversibilityClass": "REVERSIBLE",
+   "attributes": [],
+   "isEligible": true
+  },
+  {
+   "operationType": "DELETE",
+   "isImmediate": false,
+   "reversibilityClass": "DESTRUCTIVE",
+   "attributes": [],
+   "isEligible": true
+  }
+ ],
+ "links": [],
+ "unmappedOperationKinds": []
+}

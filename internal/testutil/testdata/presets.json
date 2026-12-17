@@ -1,0 +1,423 @@
+{
+ "content": [
+  {
+   "presetId": "00000000-0000-4000-8000-00000000010e",
+   "presetKey": "company-tags-00000000-0000-4000-8000-00000000010f",
+   "parentPresetId": null,
+   "scopeId": "11111111-1111-4111-8111-111111111111",
+   "scopeLevel": "COMPANY",
+   "presetType": "TAG_DIRECTORY",
+   "name": "Company tags",
+   "description": null,
+   "tags": {},
+   "publishedVersionNo": 1,
+   "draftVersionNo": null,
+   "draftRevision": null,
+   "versionId": "00000000-0000-4000-8000-000000000110",
+   "versionNo": 1,
+   "versionStatus": "PUBLISHED",
+   "clonedFromVersionNo": null,
+   "secretsChanged": false,
+   "definition": {
+    "products": [
+     {
+      "ephemeralId": "00000000-0000-4000-8000-000000000111",
+      "productId": "00000000-0000-4000-8000-000000000112",
+      "productKey": "virtual-machine",
+      "role": "CONTRIBUTED",
+      "scopeType": "project",
+      "nodeVersionIds": [
+       "00000000-0000-4000-8000-000000000113"
+      ],
+      "links": null,
+      "displayOrder": 0
+     }
+    ],
+    "attributeSets": [
+     {
+      "ephemeralId": "00000000-0000-4000-8000-000000000111",
+      "source": "STATIC",
+      "values": [
+       {
+        "attributeKey": "tags",
+        "valueType": "list",
+        "mode": "OFFERED",
+        "options": [
+         {
+          "valuePath": "autokey-v14ld",
+          "value": "autovalue-7uwrh",
+          "isSecret": false,
+          "secretRef": null,
+          "secretRefVersion": null,
+          "required": null,
+          "valueId": "00000000-0000-4000-8000-000000000114"
+         },
+         {
+          "valuePath": "autokey-v14ld",
+          "value": "autovalue-kq6hb",
+          "isSecret": false,
+          "secretRef": null,
+          "secretRefVersion": null,
+          "required": null,
+          "valueId": "00000000-0000-4000-8000-000000000115"
+         }
+        ],
+        "value": null,
+        "secretRef": null,
+        "required": null
+       }
+      ]
+     }
+    ],
+    "guards": null
+   },
+   "needsRevalidation": false,
+   "catalogValidatedAt": "2026-11-10T17:21:38.310398Z",
+   "createdBy": "1001",
+   "createdAt": "2026-11-10T17:21:37.018816Z",
+   "updatedBy": "1001",
+   "updatedAt": "2026-11-10T17:21:38.343883Z",
+   "publishedBy": "1001",
+   "publishedAt": "2026-11-10T17:21:38.310398Z",
+   "deprecatedAt": null,
+   "deletedBy": null,
+   "deletedAt": null,
+   "isDeployable": true,
+   "undeployableReason": null,
+   "cleanupOrderIds": null
+  },
+  {
+   "presetId": "00000000-0000-4000-8000-000000000116",
+   "presetKey": "company-tags-00000000-0000-4000-8000-000000000117",
+   "parentPresetId": null,
+   "scopeId": "11111111-1111-4111-8111-111111111111",
+   "scopeLevel": "COMPANY",
+   "presetType": "TAG_DIRECTORY",
+   "name": "Company tags",
+   "description": null,
+   "tags": {},
+   "publishedVersionNo": 1,
+   "draftVersionNo": null,
+   "draftRevision": null,
+   "versionId": "00000000-0000-4000-8000-000000000118",
+   "versionNo": 1,
+   "versionStatus": "PUBLISHED",
+   "clonedFromVersionNo": null,
+   "secretsChanged": false,
+   "definition": {
+    "products": [
+     {
+      "ephemeralId": "00000000-0000-4000-8000-000000000119",
+      "productId": "00000000-0000-4000-8000-000000000112",
+      "productKey": "virtual-machine",
+      "role": "CONTRIBUTED",
+      "scopeType": "project",
+      "nodeVersionIds": [
+       "00000000-0000-4000-8000-000000000113"
+      ],
+      "links": null,
+      "displayOrder": 0
+     }
+    ],
+    "attributeSets": [
+     {
+      "ephemeralId": "00000000-0000-4000-8000-000000000119",
+      "source": "STATIC",
+      "values": [
+       {
+        "attributeKey": "tags",
+        "valueType": "list",
+        "mode": "OFFERED",
+        "options": [
+         {
+          "valuePath": "123",
+          "value": null,
+          "isSecret": false,
+          "secretRef": null,
+          "secretRefVersion": null,
+          "required": null,
+          "valueId": "00000000-0000-4000-8000-00000000011a"
+         }
+        ],
+        "value": null,
+        "secretRef": null,
+        "required": null
+       }
+      ]
+     }
+    ],
+    "guards": null
+   },
+   "needsRevalidation": false,
+   "catalogValidatedAt": "2026-11-10T13:34:31.389667Z",
+   "createdBy": "1001",
+   "createdAt": "2026-11-10T13:34:29.828938Z",
+   "updatedBy": "1001",
+   "updatedAt": "2026-11-10T13:34:31.421263Z",
+   "publishedBy": "1001",
+   "publishedAt": "2026-11-10T13:34:31.389667Z",
+   "deprecatedAt": null,
+   "deletedBy": null,
+   "deletedAt": null,
+   "isDeployable": true,
+   "undeployableReason": null,
+   "cleanupOrderIds": null
+  },
+  {
+   "presetId": "00000000-0000-4000-8000-00000000011b",
+   "presetKey": "company-tags-00000000-0000-4000-8000-00000000011c",
+   "parentPresetId": null,
+   "scopeId": "11111111-1111-4111-8111-111111111111",
+   "scopeLevel": "COMPANY",
+   "presetType": "TAG_DIRECTORY",
+   "name": "Company tags",
+   "description": null,
+   "tags": {},
+   "publishedVersionNo": 1,
+   "draftVersionNo": null,
+   "draftRevision": null,
+   "versionId": "00000000-0000-4000-8000-00000000011d",
+   "versionNo": 1,
+   "versionStatus": "PUBLISHED",
+   "clonedFromVersionNo": null,
+   "secretsChanged": false,
+   "definition": {
+    "products": [
+     {
+      "ephemeralId": "00000000-0000-4000-8000-00000000011e",
+      "productId": "00000000-0000-4000-8000-000000000112",
+      "productKey": "virtual-machine",
+      "role": "CONTRIBUTED",
+      "scopeType": "project",
+      "nodeVersionIds": [
+       "00000000-0000-4000-8000-000000000113"
+      ],
+      "links": null,
+      "displayOrder": 0
+     }
+    ],
+    "attributeSets": [
+     {
+      "ephemeralId": "00000000-0000-4000-8000-00000000011e",
+      "source": "STATIC",
+      "values": [
+       {
+        "attributeKey": "tags",
+        "valueType": "list",
+        "mode": "OFFERED",
+        "options": [
+         {
+          "valuePath": "e2e-picker",
+          "value": "on",
+          "isSecret": false,
+          "secretRef": null,
+          "secretRefVersion": null,
+          "required": null,
+          "valueId": "00000000-0000-4000-8000-00000000011f"
+         }
+        ],
+        "value": null,
+        "secretRef": null,
+        "required": null
+       }
+      ]
+     }
+    ],
+    "guards": null
+   },
+   "needsRevalidation": false,
+   "catalogValidatedAt": "2026-11-10T07:18:32.928924Z",
+   "createdBy": "1001",
+   "createdAt": "2026-11-10T07:18:29.217582Z",
+   "updatedBy": "1001",
+   "updatedAt": "2026-11-10T07:18:33.001156Z",
+   "publishedBy": "1001",
+   "publishedAt": "2026-11-10T07:18:32.928924Z",
+   "deprecatedAt": null,
+   "deletedBy": null,
+   "deletedAt": null,
+   "isDeployable": true,
+   "undeployableReason": null,
+   "cleanupOrderIds": null
+  },
+  {
+   "presetId": "00000000-0000-4000-8000-000000000120",
+   "presetKey": "company-tags-00000000-0000-4000-8000-000000000121",
+   "parentPresetId": null,
+   "scopeId": "11111111-1111-4111-8111-111111111111",
+   "scopeLevel": "COMPANY",
+   "presetType": "TAG_DIRECTORY",
+   "name": "Company tags",
+   "description": null,
+   "tags": {},
+   "publishedVersionNo": 1,
+   "draftVersionNo": null,
+   "draftRevision": null,
+   "versionId": "00000000-0000-4000-8000-000000000122",
+   "versionNo": 1,
+   "versionStatus": "PUBLISHED",
+   "clonedFromVersionNo": null,
+   "secretsChanged": false,
+   "definition": {
+    "products": [
+     {
+      "ephemeralId": "00000000-0000-4000-8000-000000000123",
+      "productId": "00000000-0000-4000-8000-000000000112",
+      "productKey": "virtual-machine",
+      "role": "CONTRIBUTED",
+      "scopeType": "project",
+      "nodeVersionIds": [
+       "00000000-0000-4000-8000-000000000113"
+      ],
+      "links": null,
+      "displayOrder": 0
+     }
+    ],
+    "attributeSets": [
+     {
+      "ephemeralId": "00000000-0000-4000-8000-000000000123",
+      "source": "STATIC",
+      "values": [
+       {
+        "attributeKey": "tags",
+        "valueType": "list",
+        "mode": "OFFERED",
+        "options": [
+         {
+          "valuePath": "e2e-1794294695045",
+          "value": "one",
+          "isSecret": false,
+          "secretRef": null,
+          "secretRefVersion": null,
+          "required": null,
+          "valueId": "00000000-0000-4000-8000-000000000124"
+         }
+        ],
+        "value": null,
+        "secretRef": null,
+        "required": null
+       }
+      ]
+     }
+    ],
+    "guards": null
+   },
+   "needsRevalidation": false,
+   "catalogValidatedAt": "2026-11-10T07:11:50.346527Z",
+   "createdBy": "1001",
+   "createdAt": "2026-11-10T07:11:45.227562Z",
+   "updatedBy": "1001",
+   "updatedAt": "2026-11-10T07:11:50.449654Z",
+   "publishedBy": "1001",
+   "publishedAt": "2026-11-10T07:11:50.346527Z",
+   "deprecatedAt": null,
+   "deletedBy": null,
+   "deletedAt": null,
+   "isDeployable": true,
+   "undeployableReason": null,
+   "cleanupOrderIds": null
+  },
+  {
+   "presetId": "00000000-0000-4000-8000-000000000125",
+   "presetKey": "company-tags-00000000-0000-4000-8000-000000000126",
+   "parentPresetId": null,
+   "scopeId": "11111111-1111-4111-8111-111111111111",
+   "scopeLevel": "COMPANY",
+   "presetType": "TAG_DIRECTORY",
+   "name": "Company tags",
+   "description": null,
+   "tags": {},
+   "publishedVersionNo": 1,
+   "draftVersionNo": null,
+   "draftRevision": null,
+   "versionId": "00000000-0000-4000-8000-000000000127",
+   "versionNo": 1,
+   "versionStatus": "PUBLISHED",
+   "clonedFromVersionNo": null,
+   "secretsChanged": false,
+   "definition": {
+    "products": [
+     {
+      "ephemeralId": "00000000-0000-4000-8000-000000000128",
+      "productId": "00000000-0000-4000-8000-000000000112",
+      "productKey": "virtual-machine",
+      "role": "CONTRIBUTED",
+      "scopeType": "project",
+      "nodeVersionIds": [
+       "00000000-0000-4000-8000-000000000113"
+      ],
+      "links": null,
+      "displayOrder": 0
+     }
+    ],
+    "attributeSets": [
+     {
+      "ephemeralId": "00000000-0000-4000-8000-000000000128",
+      "source": "STATIC",
+      "values": [
+       {
+        "attributeKey": "tags",
+        "valueType": "list",
+        "mode": "OFFERED",
+        "options": [
+         {
+          "valuePath": "test",
+          "value": null,
+          "isSecret": false,
+          "secretRef": null,
+          "secretRefVersion": null,
+          "required": null,
+          "valueId": "00000000-0000-4000-8000-000000000129"
+         }
+        ],
+        "value": null,
+        "secretRef": null,
+        "required": null
+       }
+      ]
+     }
+    ],
+    "guards": null
+   },
+   "needsRevalidation": false,
+   "catalogValidatedAt": "2026-11-09T16:27:24.448048Z",
+   "createdBy": "1001",
+   "createdAt": "2026-11-09T16:27:22.517018Z",
+   "updatedBy": "1001",
+   "updatedAt": "2026-11-09T16:27:24.483438Z",
+   "publishedBy": "1001",
+   "publishedAt": "2026-11-09T16:27:24.448048Z",
+   "deprecatedAt": null,
+   "deletedBy": null,
+   "deletedAt": null,
+   "isDeployable": true,
+   "undeployableReason": null,
+   "cleanupOrderIds": null
+  }
+ ],
+ "empty": false,
+ "first": true,
+ "last": false,
+ "number": 0,
+ "numberOfElements": 5,
+ "pageable": {
+  "offset": 0,
+  "pageNumber": 0,
+  "pageSize": 5,
+  "paged": true,
+  "sort": {
+   "empty": true,
+   "sorted": false,
+   "unsorted": true
+  },
+  "unpaged": false
+ },
+ "size": 5,
+ "sort": {
+  "empty": true,
+  "sorted": false,
+  "unsorted": true
+ },
+ "totalElements": 13,
+ "totalPages": 3
+}

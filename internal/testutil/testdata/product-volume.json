@@ -1,0 +1,112 @@
+{
+  "attributes": [
+    {
+      "attributeKey": "connectorName",
+      "displayName": "Connector Name",
+      "isMandatory": true,
+      "isPriceDefining": true,
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "connectorVersion",
+      "defaultValue": "1.0.0",
+      "displayName": "Connector Version",
+      "isMandatory": false,
+      "isPriceDefining": false,
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "providerAccountId",
+      "displayName": "Provider Account",
+      "isMandatory": true,
+      "isPriceDefining": false,
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "dataCenterName",
+      "displayName": "Data Center Name",
+      "isMandatory": true,
+      "isPriceDefining": false,
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "locationId",
+      "displayName": "Location",
+      "isMandatory": false,
+      "isPriceDefining": false,
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "name",
+      "displayName": "Name",
+      "isMandatory": true,
+      "isPriceDefining": false,
+      "maxLength": 255,
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "type",
+      "defaultValue": "SSD",
+      "displayName": "Volume Type",
+      "isMandatory": true,
+      "isPriceDefining": true,
+      "permittedValues": [
+        {
+          "value": "SSD"
+        },
+        {
+          "value": "SSD_PLUS"
+        }
+      ],
+      "uiHints": {
+        "value_labels": {
+          "SSD": "SSD",
+          "SSD_PLUS": "SSD+"
+        },
+        "widget": "select"
+      },
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "sizeGb",
+      "defaultValue": 8,
+      "displayName": "Size (GB)",
+      "isMandatory": true,
+      "isPriceDefining": true,
+      "valueMax": 16384,
+      "valueMin": 1,
+      "valueType": "integer"
+    },
+    {
+      "attributeKey": "iops",
+      "displayName": "IOPS",
+      "isMandatory": false,
+      "isPriceDefining": false,
+      "valueMax": 64000,
+      "valueMin": 100,
+      "valueType": "integer"
+    },
+    {
+      "attributeKey": "providerDiskType",
+      "displayName": "Provider Disk Type",
+      "isMandatory": true,
+      "isPriceDefining": true,
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "tags",
+      "displayName": "Tags",
+      "isMandatory": false,
+      "isPriceDefining": false,
+      "valueType": "list"
+    }
+  ],
+  "description": "Provider-agnostic OS (boot) volume product.",
+  "name": "Volume",
+  "nodeVersionId": "00000000-0000-4000-8000-000000000704",
+  "productId": "00000000-0000-4000-8000-000000000716",
+  "productKey": "volume",
+  "scopeLevels": [
+    "PROJECT"
+  ]
+}

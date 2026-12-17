@@ -1,0 +1,13 @@
+{
+  "name": "cli-net-json",
+  "description": "the SDK's attribute list form",
+  "products": [
+    {
+      "productKey": "network",
+      "ephemeralId": "00000000-0000-4000-8000-0000000000f1",
+      "operationType": "CREATE",
+      "quantity": 1,
+      "attributes": [{"attributeKey": "name", "value": "cli-net-json"}]
+    }
+  ]
+}

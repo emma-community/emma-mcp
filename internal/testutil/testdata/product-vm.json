@@ -1,0 +1,135 @@
+{
+ "attributes": [
+  {
+   "attributeKey": "connectorName",
+   "displayName": "Connector Name",
+   "isMandatory": true,
+   "isPriceDefining": true,
+   "valueType": "string"
+  },
+  {
+   "attributeKey": "providerAccountId",
+   "displayName": "Provider Account",
+   "isMandatory": true,
+   "isPriceDefining": true,
+   "valueType": "string"
+  },
+  {
+   "attributeKey": "dataCenterName",
+   "displayName": "Data Center Name",
+   "isMandatory": true,
+   "isPriceDefining": true,
+   "valueType": "string"
+  },
+  {
+   "attributeKey": "locationId",
+   "displayName": "Location",
+   "isMandatory": false,
+   "isPriceDefining": false,
+   "valueType": "string"
+  },
+  {
+   "attributeKey": "name",
+   "displayName": "Name",
+   "isMandatory": true,
+   "isPriceDefining": false,
+   "maxLength": 255,
+   "valueType": "string"
+  },
+  {
+   "attributeKey": "cpuType",
+   "defaultValue": "STANDARD",
+   "displayName": "CPU Type",
+   "isMandatory": true,
+   "isPriceDefining": true,
+   "valueType": "string",
+   "permittedValues": [
+    {
+     "value": "SHARED"
+    },
+    {
+     "value": "STANDARD"
+    },
+    {
+     "value": "HPC"
+    }
+   ]
+  },
+  {
+   "attributeKey": "cpuCount",
+   "displayName": "vCPU",
+   "isMandatory": true,
+   "isPriceDefining": true,
+   "valueMin": 1,
+   "valueMax": 64,
+   "valueType": "integer"
+  },
+  {
+   "attributeKey": "ramSizeMb",
+   "displayName": "RAM (MB)",
+   "isMandatory": true,
+   "isPriceDefining": true,
+   "valueType": "integer"
+  },
+  {
+   "attributeKey": "templateId",
+   "displayName": "OS template",
+   "isMandatory": false,
+   "isPriceDefining": true,
+   "valueType": "integer"
+  },
+  {
+   "attributeKey": "driverProfile",
+   "defaultValue": "NONE",
+   "displayName": "Driver profile",
+   "isMandatory": false,
+   "isPriceDefining": false,
+   "valueType": "string"
+  },
+  {
+   "attributeKey": "providerComputeType",
+   "displayName": "Provider Compute Type",
+   "isMandatory": true,
+   "isPriceDefining": true,
+   "valueType": "string"
+  },
+  {
+   "attributeKey": "spot",
+   "defaultValue": false,
+   "displayName": "Spot",
+   "isMandatory": false,
+   "isPriceDefining": true,
+   "valueType": "boolean",
+   "permittedValues": [
+    {
+     "value": false
+    },
+    {
+     "value": true
+    }
+   ]
+  },
+  {
+   "attributeKey": "tags",
+   "displayName": "Tags",
+   "isMandatory": false,
+   "isPriceDefining": false,
+   "valueType": "list"
+  },
+  {
+   "attributeKey": "customerKey",
+   "displayName": "Customer Key",
+   "isMandatory": false,
+   "isPriceDefining": false,
+   "valueType": "string"
+  }
+ ],
+ "description": "Provider-agnostic virtual machine product (test fixture, a subset of the attributes).",
+ "name": "Virtual Machine",
+ "nodeVersionId": "00000000-0000-4000-8000-0000000000c1",
+ "productId": "00000000-0000-4000-8000-0000000000c2",
+ "productKey": "virtual-machine",
+ "scopeLevels": [
+  "PROJECT"
+ ]
+}

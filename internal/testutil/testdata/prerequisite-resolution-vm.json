@@ -1,0 +1,728 @@
+{
+  "addedProducts": {
+    "autoResolvedAttributes": [
+      {
+        "attributeKey": "connectorName",
+        "displayName": "Connector Name",
+        "ephemeralId": "00000000-0000-4000-8000-000000000706",
+        "isEditable": false,
+        "resolvedBy": "EDGE_BINDING",
+        "value": "aws"
+      },
+      {
+        "attributeKey": "connectorVersion",
+        "displayName": "Connector Version",
+        "ephemeralId": "00000000-0000-4000-8000-000000000706",
+        "isEditable": true,
+        "resolvedBy": "DEFAULT",
+        "value": "1.0.0"
+      },
+      {
+        "attributeKey": "dataCenterName",
+        "displayName": "Data Center",
+        "ephemeralId": "00000000-0000-4000-8000-000000000706",
+        "isEditable": false,
+        "resolvedBy": "EDGE_BINDING",
+        "value": "af-south-1"
+      },
+      {
+        "attributeKey": "internetAccess",
+        "displayName": "Internet Access",
+        "ephemeralId": "00000000-0000-4000-8000-000000000706",
+        "isEditable": true,
+        "permittedValues": [
+          "public",
+          "private",
+          "none"
+        ],
+        "resolvedBy": "DEFAULT",
+        "value": "none"
+      },
+      {
+        "attributeKey": "immutable",
+        "displayName": "Immutable",
+        "ephemeralId": "00000000-0000-4000-8000-000000000707",
+        "isEditable": true,
+        "resolvedBy": "DEFAULT",
+        "value": false
+      },
+      {
+        "attributeKey": "connectorName",
+        "displayName": "Connector Name",
+        "ephemeralId": "00000000-0000-4000-8000-000000000707",
+        "isEditable": false,
+        "resolvedBy": "EDGE_BINDING",
+        "value": "aws"
+      },
+      {
+        "attributeKey": "connectorName",
+        "displayName": "Connector Name",
+        "ephemeralId": "00000000-0000-4000-8000-000000000708",
+        "isEditable": false,
+        "resolvedBy": "EDGE_BINDING",
+        "value": "aws"
+      },
+      {
+        "attributeKey": "autoPeering",
+        "displayName": "Auto Peering",
+        "ephemeralId": "00000000-0000-4000-8000-000000000708",
+        "isEditable": true,
+        "resolvedBy": "DEFAULT",
+        "value": false
+      },
+      {
+        "attributeKey": "connectorVersion",
+        "displayName": "Connector Version",
+        "ephemeralId": "00000000-0000-4000-8000-000000000708",
+        "isEditable": true,
+        "resolvedBy": "DEFAULT",
+        "value": "1.0.0"
+      },
+      {
+        "attributeKey": "isImported",
+        "displayName": "Imported",
+        "ephemeralId": "00000000-0000-4000-8000-000000000708",
+        "isEditable": false,
+        "resolvedBy": "DEPENDENCY",
+        "value": false
+      },
+      {
+        "attributeKey": "vpnTermination",
+        "displayName": "VPN Termination",
+        "ephemeralId": "00000000-0000-4000-8000-000000000708",
+        "isEditable": true,
+        "permittedValues": [
+          "none",
+          "provider-managed",
+          "emma-terminated"
+        ],
+        "resolvedBy": "DEFAULT",
+        "value": "none"
+      },
+      {
+        "attributeKey": "mtu",
+        "displayName": "MTU",
+        "ephemeralId": "00000000-0000-4000-8000-000000000708",
+        "isEditable": false,
+        "permittedValues": [
+          "1500"
+        ],
+        "resolvedBy": "EDGE_BINDING",
+        "value": 1500
+      },
+      {
+        "attributeKey": "connectorVersion",
+        "displayName": "Connector Version",
+        "ephemeralId": "00000000-0000-4000-8000-000000000709",
+        "isEditable": true,
+        "resolvedBy": "DEFAULT",
+        "value": "1.0.0"
+      },
+      {
+        "attributeKey": "mtu",
+        "displayName": "MTU",
+        "ephemeralId": "00000000-0000-4000-8000-000000000709",
+        "isEditable": true,
+        "resolvedBy": "DEFAULT",
+        "value": 1500
+      },
+      {
+        "attributeKey": "connectionType",
+        "displayName": "Connection Type (deprecated)",
+        "ephemeralId": "00000000-0000-4000-8000-000000000709",
+        "isEditable": true,
+        "permittedValues": [
+          "DIRECT_CONNECT",
+          "INTERNET_CONNECT"
+        ],
+        "resolvedBy": "DEFAULT",
+        "value": "INTERNET_CONNECT"
+      },
+      {
+        "attributeKey": "protocol",
+        "displayName": "Protocol",
+        "ephemeralId": "00000000-0000-4000-8000-00000000070a",
+        "isEditable": true,
+        "resolvedBy": "DEFAULT",
+        "value": "any"
+      },
+      {
+        "attributeKey": "ports",
+        "displayName": "Ports",
+        "ephemeralId": "00000000-0000-4000-8000-00000000070a",
+        "isEditable": true,
+        "resolvedBy": "DEFAULT",
+        "value": [
+          "any"
+        ]
+      },
+      {
+        "attributeKey": "cidrs",
+        "displayName": "CIDRs",
+        "ephemeralId": "00000000-0000-4000-8000-00000000070a",
+        "isEditable": true,
+        "resolvedBy": "DEFAULT",
+        "value": [
+          "192.0.2.1/32",
+          "192.0.2.2/32",
+          "192.0.2.3/32"
+        ]
+      },
+      {
+        "attributeKey": "description",
+        "displayName": "Description",
+        "ephemeralId": "00000000-0000-4000-8000-00000000070a",
+        "isEditable": true,
+        "resolvedBy": "DEFAULT",
+        "value": "emma management dev"
+      },
+      {
+        "attributeKey": "immutable",
+        "displayName": "Immutable",
+        "ephemeralId": "00000000-0000-4000-8000-00000000070a",
+        "isEditable": true,
+        "resolvedBy": "DEFAULT",
+        "value": true
+      },
+      {
+        "attributeKey": "providerAccountId",
+        "displayName": "Provider Account",
+        "ephemeralId": "00000000-0000-4000-8000-000000000706",
+        "isEditable": true,
+        "permittedValues": [
+          "00000000-0000-4000-8000-000000000701"
+        ],
+        "resolvedBy": "DERIVED",
+        "value": "00000000-0000-4000-8000-000000000701"
+      },
+      {
+        "attributeKey": "providerAccountId",
+        "displayName": "Provider Account",
+        "ephemeralId": "00000000-0000-4000-8000-000000000708",
+        "isEditable": true,
+        "permittedValues": [
+          "00000000-0000-4000-8000-000000000701"
+        ],
+        "resolvedBy": "DERIVED",
+        "value": "00000000-0000-4000-8000-000000000701"
+      }
+    ],
+    "openAttributes": [
+      {
+        "attributeKey": "name",
+        "displayName": "Name",
+        "ephemeralId": "00000000-0000-4000-8000-000000000706",
+        "isDisabled": false,
+        "isMandatory": true,
+        "isPriceDefining": false,
+        "maxLength": 255
+      },
+      {
+        "attributeKey": "locationId",
+        "displayName": "Location",
+        "ephemeralId": "00000000-0000-4000-8000-000000000706",
+        "isDisabled": false,
+        "isMandatory": false,
+        "isPriceDefining": false
+      },
+      {
+        "attributeKey": "cidr",
+        "displayName": "Segment Prefix",
+        "ephemeralId": "00000000-0000-4000-8000-000000000706",
+        "isDisabled": false,
+        "isMandatory": true,
+        "isPriceDefining": false
+      },
+      {
+        "attributeKey": "gateway",
+        "displayName": "Gateway",
+        "ephemeralId": "00000000-0000-4000-8000-000000000706",
+        "isDisabled": false,
+        "isMandatory": false,
+        "isPriceDefining": false
+      },
+      {
+        "attributeKey": "availabilityZone",
+        "displayName": "Availability Zone",
+        "ephemeralId": "00000000-0000-4000-8000-000000000706",
+        "isDisabled": false,
+        "isMandatory": false,
+        "isPriceDefining": false
+      },
+      {
+        "attributeKey": "prefixLength",
+        "disabledByAttributeKeys": [
+          "connectorName"
+        ],
+        "displayName": "Prefix Length",
+        "ephemeralId": "00000000-0000-4000-8000-000000000706",
+        "isDisabled": true,
+        "isMandatory": false,
+        "isPriceDefining": false,
+        "valueMax": 32,
+        "valueMin": 1
+      },
+      {
+        "attributeKey": "dns1",
+        "disabledByAttributeKeys": [
+          "connectorName"
+        ],
+        "displayName": "DNS 1",
+        "ephemeralId": "00000000-0000-4000-8000-000000000706",
+        "isDisabled": true,
+        "isMandatory": false,
+        "isPriceDefining": false
+      },
+      {
+        "attributeKey": "subnetId",
+        "disabledByAttributeKeys": [
+          "connectorName"
+        ],
+        "displayName": "Existing Subnet ID",
+        "ephemeralId": "00000000-0000-4000-8000-000000000706",
+        "isDisabled": true,
+        "isMandatory": false,
+        "isPriceDefining": false
+      },
+      {
+        "attributeKey": "dns2",
+        "disabledByAttributeKeys": [
+          "connectorName"
+        ],
+        "displayName": "DNS 2",
+        "ephemeralId": "00000000-0000-4000-8000-000000000706",
+        "isDisabled": true,
+        "isMandatory": false,
+        "isPriceDefining": false
+      },
+      {
+        "attributeKey": "tags",
+        "displayName": "Tags",
+        "ephemeralId": "00000000-0000-4000-8000-000000000706",
+        "isDisabled": false,
+        "isMandatory": false,
+        "isPriceDefining": false
+      },
+      {
+        "attributeKey": "name",
+        "displayName": "Name",
+        "ephemeralId": "00000000-0000-4000-8000-000000000707",
+        "isDisabled": false,
+        "isMandatory": true,
+        "isPriceDefining": false,
+        "maxLength": 255
+      },
+      {
+        "attributeKey": "tags",
+        "displayName": "Tags",
+        "ephemeralId": "00000000-0000-4000-8000-000000000707",
+        "isDisabled": false,
+        "isMandatory": false,
+        "isPriceDefining": false
+      },
+      {
+        "attributeKey": "dataCenterName",
+        "displayName": "Data Center Name",
+        "ephemeralId": "00000000-0000-4000-8000-000000000708",
+        "isDisabled": false,
+        "isMandatory": true,
+        "isPriceDefining": false
+      },
+      {
+        "attributeKey": "addressSpace",
+        "displayName": "Address Space",
+        "ephemeralId": "00000000-0000-4000-8000-000000000708",
+        "isDisabled": false,
+        "isMandatory": false,
+        "isPriceDefining": false
+      },
+      {
+        "attributeKey": "mode",
+        "displayName": "Mode",
+        "ephemeralId": "00000000-0000-4000-8000-000000000708",
+        "isDisabled": false,
+        "isMandatory": false,
+        "isPriceDefining": false,
+        "permittedValues": [
+          "public",
+          "private"
+        ]
+      },
+      {
+        "attributeKey": "locationId",
+        "displayName": "Location",
+        "ephemeralId": "00000000-0000-4000-8000-000000000708",
+        "isDisabled": false,
+        "isMandatory": false,
+        "isPriceDefining": false
+      },
+      {
+        "attributeKey": "name",
+        "displayName": "Name",
+        "ephemeralId": "00000000-0000-4000-8000-000000000708",
+        "isDisabled": false,
+        "isMandatory": true,
+        "isPriceDefining": false,
+        "maxLength": 255
+      },
+      {
+        "attributeKey": "peerNetworkId",
+        "displayName": "Peer Network ID",
+        "ephemeralId": "00000000-0000-4000-8000-000000000708",
+        "isDisabled": false,
+        "isMandatory": false,
+        "isPriceDefining": false
+      },
+      {
+        "attributeKey": "networkId",
+        "disabledByAttributeKeys": [
+          "connectorName"
+        ],
+        "displayName": "Network ID",
+        "ephemeralId": "00000000-0000-4000-8000-000000000708",
+        "isDisabled": true,
+        "isMandatory": false,
+        "isPriceDefining": false
+      },
+      {
+        "attributeKey": "peerAddressSpace",
+        "displayName": "Peer Address Space",
+        "ephemeralId": "00000000-0000-4000-8000-000000000708",
+        "isDisabled": false,
+        "isMandatory": false,
+        "isPriceDefining": false
+      },
+      {
+        "attributeKey": "description",
+        "displayName": "Description",
+        "ephemeralId": "00000000-0000-4000-8000-000000000708",
+        "isDisabled": false,
+        "isMandatory": false,
+        "isPriceDefining": false,
+        "maxLength": 255
+      },
+      {
+        "attributeKey": "prefixLength",
+        "disabledByAttributeKeys": [
+          "connectorName"
+        ],
+        "displayName": "Prefix Length",
+        "ephemeralId": "00000000-0000-4000-8000-000000000708",
+        "isDisabled": true,
+        "isMandatory": false,
+        "isPriceDefining": false,
+        "valueMax": 32,
+        "valueMin": 1
+      },
+      {
+        "attributeKey": "displayText",
+        "displayName": "Display Text",
+        "ephemeralId": "00000000-0000-4000-8000-000000000708",
+        "isDisabled": false,
+        "isMandatory": false,
+        "isPriceDefining": false
+      },
+      {
+        "attributeKey": "dns1",
+        "displayName": "DNS 1",
+        "ephemeralId": "00000000-0000-4000-8000-000000000708",
+        "isDisabled": false,
+        "isMandatory": false,
+        "isPriceDefining": false
+      },
+      {
+        "attributeKey": "dns2",
+        "displayName": "DNS 2",
+        "ephemeralId": "00000000-0000-4000-8000-000000000708",
+        "isDisabled": false,
+        "isMandatory": false,
+        "isPriceDefining": false
+      },
+      {
+        "attributeKey": "networkDomain",
+        "displayName": "Network Domain",
+        "ephemeralId": "00000000-0000-4000-8000-000000000708",
+        "isDisabled": false,
+        "isMandatory": false,
+        "isPriceDefining": false
+      },
+      {
+        "attributeKey": "tags",
+        "displayName": "Tags",
+        "ephemeralId": "00000000-0000-4000-8000-000000000708",
+        "isDisabled": false,
+        "isMandatory": false,
+        "isPriceDefining": false
+      },
+      {
+        "attributeKey": "dataCenterName",
+        "displayName": "Data Center Name",
+        "ephemeralId": "00000000-0000-4000-8000-000000000709",
+        "isDisabled": false,
+        "isMandatory": false,
+        "isPriceDefining": false
+      },
+      {
+        "attributeKey": "name",
+        "displayName": "Name",
+        "ephemeralId": "00000000-0000-4000-8000-000000000709",
+        "isDisabled": false,
+        "isMandatory": true,
+        "isPriceDefining": false,
+        "maxLength": 255
+      },
+      {
+        "attributeKey": "description",
+        "displayName": "Description",
+        "ephemeralId": "00000000-0000-4000-8000-000000000709",
+        "isDisabled": false,
+        "isMandatory": false,
+        "isPriceDefining": false,
+        "maxLength": 255
+      },
+      {
+        "attributeKey": "tags",
+        "displayName": "Tags",
+        "ephemeralId": "00000000-0000-4000-8000-000000000709",
+        "isDisabled": false,
+        "isMandatory": false,
+        "isPriceDefining": false
+      },
+      {
+        "attributeKey": "tags",
+        "displayName": "Tags",
+        "ephemeralId": "00000000-0000-4000-8000-00000000070a",
+        "isDisabled": false,
+        "isMandatory": false,
+        "isPriceDefining": false
+      },
+      {
+        "attributeKey": "connectorName",
+        "displayName": "Connector Name",
+        "ephemeralId": "00000000-0000-4000-8000-000000000709",
+        "isDisabled": false,
+        "isMandatory": false,
+        "isPriceDefining": false
+      }
+    ],
+    "products": [
+      {
+        "edges": [
+          {
+            "counterpartEphemeralId": "00000000-0000-4000-8000-000000000709",
+            "edgeId": "00000000-0000-4000-8000-00000000070b",
+            "role": "PARENT",
+            "side": "TO"
+          }
+        ],
+        "ephemeralId": "00000000-0000-4000-8000-000000000706",
+        "isFromRequest": true,
+        "nodeVersionId": "00000000-0000-4000-8000-00000000070c",
+        "productKey": "subnet",
+        "productName": "Subnet",
+        "quantity": 1,
+        "quantityRequired": 1,
+        "quantityToCreate": 1
+      },
+      {
+        "edges": [
+          {
+            "counterpartEphemeralId": "00000000-0000-4000-8000-00000000070a",
+            "edgeId": "00000000-0000-4000-8000-00000000070d",
+            "role": "CHILD",
+            "side": "FROM"
+          }
+        ],
+        "ephemeralId": "00000000-0000-4000-8000-000000000707",
+        "isFromRequest": true,
+        "nodeVersionId": "00000000-0000-4000-8000-00000000070e",
+        "productKey": "security-group",
+        "productName": "Security Group",
+        "quantity": 1,
+        "quantityRequired": 1,
+        "quantityToCreate": 1
+      },
+      {
+        "edges": [
+          {
+            "counterpartEphemeralId": "00000000-0000-4000-8000-000000000709",
+            "edgeId": "00000000-0000-4000-8000-00000000070f",
+            "role": "PARENT",
+            "side": "TO"
+          }
+        ],
+        "ephemeralId": "00000000-0000-4000-8000-000000000708",
+        "isFromRequest": true,
+        "nodeVersionId": "00000000-0000-4000-8000-000000000710",
+        "productKey": "subnetwork",
+        "productName": "Virtual Network (VPC)",
+        "quantity": 1,
+        "quantityRequired": 1,
+        "quantityToCreate": 1
+      },
+      {
+        "edges": [
+          {
+            "counterpartEphemeralId": "00000000-0000-4000-8000-000000000706",
+            "edgeId": "00000000-0000-4000-8000-00000000070b",
+            "role": "CHILD",
+            "side": "FROM"
+          },
+          {
+            "counterpartEphemeralId": "00000000-0000-4000-8000-000000000708",
+            "edgeId": "00000000-0000-4000-8000-00000000070f",
+            "role": "CHILD",
+            "side": "FROM"
+          }
+        ],
+        "ephemeralId": "00000000-0000-4000-8000-000000000709",
+        "isFromRequest": true,
+        "nodeVersionId": "00000000-0000-4000-8000-000000000711",
+        "productKey": "network",
+        "productName": "Network",
+        "quantity": 1,
+        "quantityRequired": 1,
+        "quantityToCreate": 1
+      },
+      {
+        "edges": [
+          {
+            "counterpartEphemeralId": "00000000-0000-4000-8000-000000000707",
+            "edgeId": "00000000-0000-4000-8000-00000000070d",
+            "role": "PARENT",
+            "side": "TO"
+          }
+        ],
+        "ephemeralId": "00000000-0000-4000-8000-00000000070a",
+        "isFromRequest": false,
+        "nodeVersionId": "00000000-0000-4000-8000-000000000712",
+        "productKey": "sg-rule-emma-management",
+        "productName": "Emma Management Rule",
+        "quantity": 1,
+        "quantityRequired": 1,
+        "quantityToCreate": 1
+      }
+    ],
+    "resolvedByUserAttributes": []
+  },
+  "prerequisites": [
+    {
+      "dependentEphemeralIds": [
+        "00000000-0000-4000-8000-0000000e0001"
+      ],
+      "dependentLinks": [
+        {
+          "dependentEphemeralId": "00000000-0000-4000-8000-0000000e0001",
+          "edgeId": "00000000-0000-4000-8000-000000000713",
+          "role": "PARENT",
+          "side": "FROM"
+        }
+      ],
+      "depth": 1,
+      "ephemeralIds": [
+        "00000000-0000-4000-8000-000000000707"
+      ],
+      "matchedAttributes": [
+        {
+          "attributeKey": "connectorName",
+          "value": "aws"
+        }
+      ],
+      "nodeVersionId": "00000000-0000-4000-8000-00000000070e",
+      "productInstances": [],
+      "productKey": "security-group",
+      "quantityRequired": 1,
+      "satisfiedBy": "ADDED"
+    },
+    {
+      "dependentEphemeralIds": [
+        "00000000-0000-4000-8000-0000000e0001"
+      ],
+      "dependentLinks": [
+        {
+          "dependentEphemeralId": "00000000-0000-4000-8000-0000000e0001",
+          "edgeId": "00000000-0000-4000-8000-000000000714",
+          "role": "PARENT",
+          "side": "FROM"
+        }
+      ],
+      "depth": 2,
+      "ephemeralIds": [
+        "00000000-0000-4000-8000-000000000706"
+      ],
+      "matchedAttributes": [
+        {
+          "attributeKey": "connectorName",
+          "value": "aws"
+        },
+        {
+          "attributeKey": "dataCenterName",
+          "value": "af-south-1"
+        }
+      ],
+      "nodeVersionId": "00000000-0000-4000-8000-00000000070c",
+      "productInstances": [],
+      "productKey": "subnet",
+      "quantityRequired": 1,
+      "satisfiedBy": "ADDED"
+    },
+    {
+      "dependentEphemeralIds": [
+        "00000000-0000-4000-8000-000000000706"
+      ],
+      "dependentLinks": [
+        {
+          "dependentEphemeralId": "00000000-0000-4000-8000-000000000706",
+          "edgeId": "00000000-0000-4000-8000-000000000715",
+          "role": "PARENT",
+          "side": "FROM"
+        }
+      ],
+      "depth": 3,
+      "ephemeralIds": [
+        "00000000-0000-4000-8000-000000000708"
+      ],
+      "matchedAttributes": [
+        {
+          "attributeKey": "connectorName",
+          "value": "aws"
+        }
+      ],
+      "nodeVersionId": "00000000-0000-4000-8000-000000000710",
+      "productInstances": [],
+      "productKey": "subnetwork",
+      "quantityRequired": 1,
+      "satisfiedBy": "ADDED"
+    },
+    {
+      "dependentEphemeralIds": [
+        "00000000-0000-4000-8000-000000000708",
+        "00000000-0000-4000-8000-000000000706"
+      ],
+      "dependentLinks": [
+        {
+          "dependentEphemeralId": "00000000-0000-4000-8000-000000000708",
+          "edgeId": "00000000-0000-4000-8000-00000000070f",
+          "role": "PARENT",
+          "side": "TO"
+        },
+        {
+          "dependentEphemeralId": "00000000-0000-4000-8000-000000000706",
+          "edgeId": "00000000-0000-4000-8000-00000000070b",
+          "role": "PARENT",
+          "side": "TO"
+        }
+      ],
+      "depth": 4,
+      "ephemeralIds": [
+        "00000000-0000-4000-8000-000000000709"
+      ],
+      "matchedAttributes": [],
+      "nodeVersionId": "00000000-0000-4000-8000-000000000711",
+      "productInstances": [],
+      "productKey": "network",
+      "quantityRequired": 1,
+      "satisfiedBy": "ADDED"
+    }
+  ]
+}

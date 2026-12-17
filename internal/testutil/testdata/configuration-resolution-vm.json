@@ -1,0 +1,523 @@
+{
+  "autoResolvedAttributes": [
+    {
+      "attributeKey": "connectorVersion",
+      "displayName": "Connector Version",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isEditable": true,
+      "resolvedBy": "DEFAULT",
+      "value": "1.0.0"
+    },
+    {
+      "attributeKey": "userData",
+      "displayName": "User Data",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isEditable": true,
+      "maxLength": 23501,
+      "resolvedBy": "DEFAULT",
+      "value": ""
+    },
+    {
+      "attributeKey": "osFamily",
+      "displayName": "OS Family",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isEditable": true,
+      "resolvedBy": "DEFAULT",
+      "value": ""
+    },
+    {
+      "attributeKey": "osVersion",
+      "displayName": "OS Version",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isEditable": true,
+      "resolvedBy": "DEFAULT",
+      "value": ""
+    },
+    {
+      "attributeKey": "driverProfile",
+      "displayName": "Drivers",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isEditable": true,
+      "resolvedBy": "DEFAULT",
+      "value": "NONE"
+    },
+    {
+      "attributeKey": "installAgent",
+      "displayName": "Install Agent",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isEditable": true,
+      "resolvedBy": "DEFAULT",
+      "value": true
+    },
+    {
+      "attributeKey": "acceleratorType",
+      "displayName": "Accelerator Type",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isEditable": true,
+      "resolvedBy": "DEFAULT",
+      "value": ""
+    },
+    {
+      "attributeKey": "acceleratorManufacturer",
+      "displayName": "Accelerator Manufacturer",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isEditable": true,
+      "resolvedBy": "DEFAULT",
+      "value": ""
+    },
+    {
+      "attributeKey": "defaultUserName",
+      "displayName": "Default User Name",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isEditable": true,
+      "resolvedBy": "DEFAULT",
+      "value": "root"
+    },
+    {
+      "attributeKey": "installSystemKey",
+      "displayName": "Install System Key",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isEditable": true,
+      "resolvedBy": "DEFAULT",
+      "value": false
+    },
+    {
+      "attributeKey": "restoredFromSnapshot",
+      "displayName": "Restored From Snapshot (restore-only; gates which vm-snapshot edge direction applies)",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isEditable": true,
+      "resolvedBy": "DEFAULT",
+      "value": false
+    },
+    {
+      "attributeKey": "uninstallSystemKey",
+      "displayName": "Uninstall System Key",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isEditable": true,
+      "resolvedBy": "DEFAULT",
+      "value": false
+    },
+    {
+      "attributeKey": "spot",
+      "displayName": "Spot Virtual Machine",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isEditable": true,
+      "permittedValues": [
+        "false"
+      ],
+      "resolvedBy": "NARROWING",
+      "value": false
+    },
+    {
+      "attributeKey": "isInterrupted",
+      "displayName": "Interrupted",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isEditable": true,
+      "resolvedBy": "DEFAULT",
+      "value": false
+    },
+    {
+      "attributeKey": "interruptionHeldByProvider",
+      "displayName": "Interruption Held By Provider",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isEditable": true,
+      "resolvedBy": "DEFAULT",
+      "value": false
+    },
+    {
+      "attributeKey": "isKubernetesWorker",
+      "displayName": "Kubernetes worker identity",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isEditable": true,
+      "resolvedBy": "DEFAULT",
+      "value": false
+    },
+    {
+      "attributeKey": "publicIpMode",
+      "displayName": "Public address mode",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isEditable": false,
+      "resolvedBy": "DEPENDENCY",
+      "value": "new"
+    },
+    {
+      "attributeKey": "connectorVersion",
+      "displayName": "Connector Version",
+      "ephemeralId": "00000000-0000-4000-8000-000000000700",
+      "isEditable": true,
+      "resolvedBy": "DEFAULT",
+      "value": "1.0.0"
+    },
+    {
+      "attributeKey": "dataCenterName",
+      "displayName": "Data Center Name",
+      "ephemeralId": "00000000-0000-4000-8000-000000000700",
+      "isEditable": false,
+      "permittedValues": [
+        "af-south-1"
+      ],
+      "resolvedBy": "EDGE_BINDING",
+      "value": "af-south-1"
+    },
+    {
+      "attributeKey": "type",
+      "displayName": "Volume Type",
+      "ephemeralId": "00000000-0000-4000-8000-000000000700",
+      "isEditable": true,
+      "permittedValues": [
+        "SSD",
+        "SSD_PLUS"
+      ],
+      "resolvedBy": "DEFAULT",
+      "value": "SSD"
+    },
+    {
+      "attributeKey": "sizeGb",
+      "displayName": "Size (GB)",
+      "ephemeralId": "00000000-0000-4000-8000-000000000700",
+      "isEditable": true,
+      "resolvedBy": "DEFAULT",
+      "value": 8
+    },
+    {
+      "attributeKey": "restoredFromSnapshot",
+      "displayName": "Restore selection",
+      "ephemeralId": "00000000-0000-4000-8000-000000000700",
+      "isEditable": false,
+      "permittedValues": [
+        "false"
+      ],
+      "resolvedBy": "EDGE_BINDING",
+      "value": false
+    },
+    {
+      "attributeKey": "restoreOsFamily",
+      "displayName": "Restored OS family",
+      "ephemeralId": "00000000-0000-4000-8000-000000000700",
+      "isEditable": false,
+      "permittedValues": [
+        ""
+      ],
+      "resolvedBy": "EDGE_BINDING",
+      "value": ""
+    },
+    {
+      "attributeKey": "connectorName",
+      "displayName": "Connector Name",
+      "ephemeralId": "00000000-0000-4000-8000-000000000700",
+      "isEditable": true,
+      "permittedValues": [
+        "aws"
+      ],
+      "resolvedBy": "DERIVED",
+      "value": "aws"
+    },
+    {
+      "attributeKey": "providerAccountId",
+      "displayName": "Provider Account",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isEditable": true,
+      "permittedValues": [
+        "00000000-0000-4000-8000-000000000701"
+      ],
+      "resolvedBy": "DERIVED",
+      "value": "00000000-0000-4000-8000-000000000701"
+    },
+    {
+      "attributeKey": "providerAccountId",
+      "displayName": "Provider Account",
+      "ephemeralId": "00000000-0000-4000-8000-000000000700",
+      "isEditable": true,
+      "permittedValues": [
+        "00000000-0000-4000-8000-000000000701"
+      ],
+      "resolvedBy": "DERIVED",
+      "value": "00000000-0000-4000-8000-000000000701"
+    }
+  ],
+  "limitVerdict": {
+    "isWithinLimits": true
+  },
+  "moneyVerdict": {
+    "checkedLimits": [],
+    "isWithinLimits": null,
+    "reason": null,
+    "status": "DISABLED"
+  },
+  "openAttributes": [
+    {
+      "attributeKey": "availabilityZone",
+      "disabledByAttributeKeys": [
+        "connectorName"
+      ],
+      "displayName": "Availability Zone",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isDisabled": true,
+      "isMandatory": false,
+      "isPriceDefining": false
+    },
+    {
+      "attributeKey": "cpuCount",
+      "displayName": "CPU Count",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isDisabled": false,
+      "isMandatory": true,
+      "isPriceDefining": true,
+      "valueMax": 2147483647,
+      "valueMin": 1
+    },
+    {
+      "attributeKey": "ramSizeMb",
+      "displayName": "RAM Size (MiB)",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isDisabled": false,
+      "isMandatory": true,
+      "isPriceDefining": true,
+      "valueMax": 2147483647,
+      "valueMin": 1
+    },
+    {
+      "attributeKey": "templateId",
+      "displayName": "Template",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isDisabled": false,
+      "isMandatory": false,
+      "isPriceDefining": true
+    },
+    {
+      "attributeKey": "providerComputeType",
+      "displayName": "Provider Compute Type",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isDisabled": false,
+      "isMandatory": true,
+      "isPriceDefining": true
+    },
+    {
+      "attributeKey": "acceleratorCount",
+      "displayName": "Accelerator Count",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isDisabled": false,
+      "isMandatory": false,
+      "isPriceDefining": true,
+      "valueMax": 16,
+      "valueMin": 0
+    },
+    {
+      "attributeKey": "systemKeyAccess",
+      "displayName": "System Key Access",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isDisabled": false,
+      "isMandatory": false,
+      "isPriceDefining": false
+    },
+    {
+      "attributeKey": "customerKey",
+      "displayName": "Customer Key",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isDisabled": false,
+      "isMandatory": false,
+      "isPriceDefining": false
+    },
+    {
+      "attributeKey": "interruptionBehavior",
+      "displayName": "Interruption Behavior",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isDisabled": false,
+      "isMandatory": false,
+      "isPriceDefining": false,
+      "permittedValues": [
+        "STOP",
+        "TERMINATE"
+      ]
+    },
+    {
+      "attributeKey": "durationInHours",
+      "displayName": "Duration (hours)",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isDisabled": false,
+      "isMandatory": false,
+      "isPriceDefining": false
+    },
+    {
+      "attributeKey": "price",
+      "disabledByAttributeKeys": [
+        "spot"
+      ],
+      "displayName": "Spot Price",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isDisabled": true,
+      "isMandatory": false,
+      "isPriceDefining": false
+    },
+    {
+      "attributeKey": "priceUnit",
+      "disabledByAttributeKeys": [
+        "spot"
+      ],
+      "displayName": "Spot Price Unit",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isDisabled": true,
+      "isMandatory": false,
+      "isPriceDefining": false
+    },
+    {
+      "attributeKey": "tags",
+      "displayName": "Tags",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isDisabled": false,
+      "isMandatory": false,
+      "isPriceDefining": false
+    },
+    {
+      "attributeKey": "sourceSnapshotId",
+      "displayName": "Source Snapshot ID",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isDisabled": false,
+      "isMandatory": false,
+      "isPriceDefining": false
+    },
+    {
+      "attributeKey": "targetSnapshotName",
+      "displayName": "Copied Snapshot label",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isDisabled": false,
+      "isMandatory": false,
+      "isPriceDefining": false
+    },
+    {
+      "attributeKey": "locationId",
+      "displayName": "Location",
+      "ephemeralId": "00000000-0000-4000-8000-000000000700",
+      "isDisabled": false,
+      "isMandatory": false,
+      "isPriceDefining": false
+    },
+    {
+      "attributeKey": "name",
+      "displayName": "Name",
+      "ephemeralId": "00000000-0000-4000-8000-000000000700",
+      "isDisabled": false,
+      "isMandatory": true,
+      "isPriceDefining": false,
+      "maxLength": 255
+    },
+    {
+      "attributeKey": "iops",
+      "displayName": "IOPS",
+      "ephemeralId": "00000000-0000-4000-8000-000000000700",
+      "isDisabled": false,
+      "isMandatory": false,
+      "isPriceDefining": false
+    },
+    {
+      "attributeKey": "providerDiskType",
+      "displayName": "Provider Disk Type",
+      "ephemeralId": "00000000-0000-4000-8000-000000000700",
+      "isDisabled": false,
+      "isMandatory": true,
+      "isPriceDefining": true
+    },
+    {
+      "attributeKey": "tags",
+      "displayName": "Tags",
+      "ephemeralId": "00000000-0000-4000-8000-000000000700",
+      "isDisabled": false,
+      "isMandatory": false,
+      "isPriceDefining": false
+    }
+  ],
+  "products": [
+    {
+      "edges": [
+        {
+          "counterpartEphemeralId": "00000000-0000-4000-8000-000000000700",
+          "edgeId": "00000000-0000-4000-8000-000000000702",
+          "role": "CHILD",
+          "side": "FROM"
+        }
+      ],
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isFromRequest": true,
+      "nodeVersionId": "00000000-0000-4000-8000-000000000703",
+      "productKey": "virtual-machine",
+      "productName": "Virtual Machine",
+      "quantity": 1,
+      "quantityRequired": 1,
+      "quantityToCreate": 1
+    },
+    {
+      "edges": [
+        {
+          "counterpartEphemeralId": "00000000-0000-4000-8000-0000000e0001",
+          "edgeId": "00000000-0000-4000-8000-000000000702",
+          "role": "PARENT",
+          "side": "TO"
+        }
+      ],
+      "ephemeralId": "00000000-0000-4000-8000-000000000700",
+      "isFromRequest": false,
+      "nodeVersionId": "00000000-0000-4000-8000-000000000704",
+      "productKey": "volume",
+      "productName": "Volume",
+      "quantity": 1,
+      "quantityRequired": 1,
+      "quantityToCreate": 1
+    }
+  ],
+  "resolvedByUserAttributes": [
+    {
+      "attributeKey": "connectorName",
+      "displayName": "Connector Name",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isEditable": true,
+      "resolvedBy": "USER",
+      "value": "aws"
+    },
+    {
+      "attributeKey": "dataCenterName",
+      "displayName": "Data Center Name",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isEditable": true,
+      "resolvedBy": "USER",
+      "value": "af-south-1"
+    },
+    {
+      "attributeKey": "locationId",
+      "displayName": "Location",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isEditable": true,
+      "resolvedBy": "USER",
+      "value": "00000000-0000-4000-8000-000000000705"
+    },
+    {
+      "attributeKey": "infrastructureType",
+      "displayName": "Infrastructure Type",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isEditable": true,
+      "resolvedBy": "USER",
+      "value": "VIRTUALIZED"
+    },
+    {
+      "attributeKey": "name",
+      "displayName": "Name",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isEditable": true,
+      "maxLength": 255,
+      "resolvedBy": "USER",
+      "value": "cap"
+    },
+    {
+      "attributeKey": "cpuType",
+      "displayName": "CPU Type",
+      "ephemeralId": "00000000-0000-4000-8000-0000000e0001",
+      "isEditable": true,
+      "permittedValues": [
+        "SHARED",
+        "STANDARD",
+        "HPC"
+      ],
+      "resolvedBy": "USER",
+      "value": "STANDARD"
+    }
+  ]
+}

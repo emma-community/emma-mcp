@@ -1,0 +1,84 @@
+# GoReleaser config for emma-mcp.
+#
+# A tag v* builds archives and checksums and attaches them to a GitHub
+# pre-release in this repository. Nothing is published anywhere else: no
+# Homebrew tap, no Docker images, no Scoop/winget/nfpm packages, no MCP
+# registry entry.
+#
+#   make release-check   # goreleaser check
+#   make snapshot        # local build of every target into dist/, no release
+version: 2
+
+project_name: emma-mcp
+
+before:
+  hooks:
+    - go mod tidy -diff
+
+builds:
+  - id: emma-mcp
+    binary: emma-mcp
+    main: .
+    env:
+      - CGO_ENABLED=0
+    goos: [darwin, linux, windows]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    # Same variable as `make emma-mcp`. The "v" keeps the version in the form
+    # `git describe` and `go install …@vX` report, e.g. v0.1.0-rc.1. The
+    # commit comes from the VCS info Go records in the binary.
+    ldflags:
+      - -s -w -X github.com/emma-community/emma-mcp/internal/buildinfo.version=v{{ .Version }}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - id: emma-mcp
+    ids: [emma-mcp]
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    name_template: "emma-mcp_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+      - CHANGELOG.md
+
+# An SPDX JSON SBOM per archive, made by syft (installed by release.yml).
+sboms:
+  - id: archives
+    artifacts: archive
+    documents:
+      - "${artifact}.sbom.spdx.json"
+    cmd: syft
+    args: ["${artifact}", "--output", "spdx-json=${document}"]
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-snapshot-{{ .ShortCommit }}"
+
+changelog:
+  use: git
+  sort: asc
+  filters:
+    exclude:
+      - "^Merge "
+
+release:
+  github:
+    owner: emma-community
+    name: emma-mcp
+  # Every release is a pre-release while emma-mcp is experimental:
+  # v0.1.0-rc.1 by its suffix, and a plain tag too.
+  prerelease: "true"
+  draft: false
+  make_latest: false
+  mode: replace
+  header: |
+    **Experimental.** Tools, arguments and output may change in any v0.x
+    pre-release. The binaries are not signed or notarized. See README.md and
+    CHANGELOG.md.

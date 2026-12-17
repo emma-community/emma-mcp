@@ -1,0 +1,27 @@
+{
+  "attributes": [
+    {
+      "attributeKey": "name",
+      "displayName": "Name",
+      "isMandatory": true,
+      "isPriceDefining": false,
+      "maxLength": 255,
+      "valueType": "string"
+    },
+    {
+      "attributeKey": "tags",
+      "displayName": "Tags",
+      "isMandatory": false,
+      "isPriceDefining": false,
+      "valueType": "list"
+    }
+  ],
+  "description": "Shared security-group product. Provider-specific catalog edges decide whether a VM can attach it.",
+  "name": "Security Group",
+  "nodeVersionId": "00000000-0000-4000-8000-00000000070e",
+  "productId": "00000000-0000-4000-8000-000000000717",
+  "productKey": "security-group",
+  "scopeLevels": [
+    "PROJECT"
+  ]
+}

@@ -1,0 +1,104 @@
+[
+ {
+  "code": "af-south-1",
+  "dictionaryId": "00000000-0000-4000-8000-000000000200",
+  "id": "00000000-0000-4000-8000-000000000100",
+  "name": "Africa (Cape Town)",
+  "place": {
+   "code": "south-africa_cape-town",
+   "continent": "Africa",
+   "country": "South Africa",
+   "countryCode": null,
+   "latitude": -34.07569885253906,
+   "longitude": 18.843299865722656,
+   "name": "Cape Town"
+  },
+  "providerCode": "AWS",
+  "region": null
+ },
+ {
+  "code": "ap-east-1",
+  "dictionaryId": "00000000-0000-4000-8000-000000000201",
+  "id": "00000000-0000-4000-8000-000000000101",
+  "name": "Asia Pacific (Hong Kong)",
+  "place": {
+   "code": "hong-kong_hong-kong",
+   "continent": "Asia",
+   "country": "Hong Kong",
+   "countryCode": null,
+   "latitude": 22.28019905090332,
+   "longitude": 114.16529846191406,
+   "name": "Hong Kong"
+  },
+  "providerCode": "AWS",
+  "region": null
+ },
+ {
+  "code": "africa-south1-a",
+  "dictionaryId": "00000000-0000-4000-8000-000000000202",
+  "id": "00000000-0000-4000-8000-000000000102",
+  "name": "africa-south1-a",
+  "place": {
+   "code": "south-africa_johannesburg",
+   "continent": "Africa",
+   "country": "South Africa",
+   "countryCode": null,
+   "latitude": -26.204103469848633,
+   "longitude": 28.047304153442383,
+   "name": "Johannesburg"
+  },
+  "providerCode": "GCP",
+  "region": "africa-south1"
+ },
+ {
+  "code": "ash",
+  "dictionaryId": "00000000-0000-4000-8000-000000000203",
+  "id": "00000000-0000-4000-8000-000000000103",
+  "name": "Ashburn, VA",
+  "place": {
+   "code": "united-states_virginia",
+   "continent": "North America",
+   "country": "United States",
+   "countryCode": null,
+   "latitude": 37.9268684387207,
+   "longitude": -78.02490234375,
+   "name": "Virginia"
+  },
+  "providerCode": "HETZNER",
+  "region": null
+ },
+ {
+  "code": "ams3",
+  "dictionaryId": "00000000-0000-4000-8000-0000000002d4",
+  "id": "00000000-0000-4000-8000-0000000001d4",
+  "name": "Amsterdam 3",
+  "place": {
+   "code": "netherlands_amsterdam",
+   "continent": "Europe",
+   "country": "Netherlands",
+   "countryCode": null,
+   "latitude": 52.37,
+   "longitude": 4.89,
+   "name": "Amsterdam"
+  },
+  "providerCode": "DO",
+  "region": null
+ },
+ {
+  "code": "fra1",
+  "dictionaryId": "00000000-0000-4000-8000-0000000002d5",
+  "id": "00000000-0000-4000-8000-0000000001d5",
+  "name": "Frankfurt 1",
+  "place": {
+   "code": "germany_frankfurt",
+   "continent": "Europe",
+   "country": "Germany",
+   "countryCode": null,
+   "latitude": 50.11,
+   "longitude": 8.68,
+   "name": "Frankfurt"
+  },
+  "providerCode": "EMMA",
+  "region": null
+ }
+]

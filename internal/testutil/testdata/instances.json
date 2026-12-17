@@ -1,0 +1,117 @@
+{
+ "content": [
+  {
+   "productKey": "network",
+   "instanceCount": 1,
+   "instances": [
+    {
+     "productInstanceId": "00000000-0000-4000-8000-00000000010a",
+     "productKey": "network",
+     "nodeVersionId": "00000000-0000-4000-8000-00000000010d",
+     "status": "ACTIVE",
+     "projectGroupId": "22222222-2222-4222-8222-222222222222",
+     "projectId": "33333333-3333-4333-8333-333333333333",
+     "createdAt": "2026-11-30T18:04:02.141158Z",
+     "attributes": [
+      {
+       "attributeKey": "connectionType",
+       "value": "INTERNET_CONNECT"
+      },
+      {
+       "attributeKey": "connectorVersion",
+       "value": "1.0.0"
+      },
+      {
+       "attributeKey": "description",
+       "value": "emma-go-sdk-v3 B5 live order loop"
+      },
+      {
+       "attributeKey": "mtu",
+       "value": 1500
+      },
+      {
+       "attributeKey": "name",
+       "value": "sdk-b5-live"
+      }
+     ],
+     "parentLinks": [],
+     "orderId": "00000000-0000-4000-8000-000000000109"
+    }
+   ]
+  },
+  {
+   "productKey": "virtual-machine",
+   "productName": "Virtual Machine",
+   "instanceCount": 1,
+   "instances": [
+    {
+     "productInstanceId": "00000000-0000-4000-8000-000000000201",
+     "productKey": "virtual-machine",
+     "nodeVersionId": "00000000-0000-4000-8000-000000000203",
+     "status": "ACTIVE",
+     "projectGroupId": "22222222-2222-4222-8222-222222222222",
+     "projectId": "33333333-3333-4333-8333-333333333333",
+     "createdAt": "2026-11-30T18:04:02.141158Z",
+     "attributes": [
+      {
+       "attributeKey": "cpuCount",
+       "value": 2
+      },
+      {
+       "attributeKey": "name",
+       "value": "cli-vm"
+      },
+      {
+       "attributeKey": "ramSizeMb",
+       "value": 4096
+      },
+      {
+       "attributeKey": "status",
+       "value": "POWERED_ON"
+      }
+     ],
+     "parentLinks": [],
+     "orderId": "00000000-0000-4000-8000-000000000204",
+     "productName": "Virtual Machine",
+     "providerCode": "hetzner"
+    }
+   ]
+  }
+ ],
+ "totalPages": 1,
+ "totalElements": 2,
+ "size": 100,
+ "number": 0,
+ "numberOfElements": 2,
+ "first": true,
+ "last": true,
+ "empty": false,
+ "sort": {
+  "empty": false,
+  "sorted": true,
+  "unsorted": false
+ },
+ "pageable": {
+  "offset": 0,
+  "pageNumber": 0,
+  "pageSize": 100,
+  "paged": true,
+  "unpaged": false
+ },
+ "productKeyTotals": [
+  {
+   "productKey": "network",
+   "instanceCount": 1
+  },
+  {
+   "productKey": "virtual-machine",
+   "instanceCount": 1
+  }
+ ],
+ "statusTotals": [
+  {
+   "status": "ACTIVE",
+   "instanceCount": 2
+  }
+ ]
+}

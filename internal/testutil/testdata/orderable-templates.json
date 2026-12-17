@@ -1,0 +1,162 @@
+[
+ {
+  "architecture": "x86-64",
+  "driverProfile": "DL-BASE",
+  "family": "Linux",
+  "name": "Amazon Linux 2023",
+  "rootSizeGbMin": 75,
+  "templateId": 49,
+  "type": "Amazon Linux",
+  "version": "2023"
+ },
+ {
+  "architecture": "x86-64",
+  "driverProfile": "DL-PYTORCH",
+  "family": "Linux",
+  "name": "Amazon Linux 2023",
+  "rootSizeGbMin": 30,
+  "templateId": 49,
+  "type": "Amazon Linux",
+  "version": "2023"
+ },
+ {
+  "architecture": "x86-64",
+  "driverProfile": "DL-TENSORFLOW",
+  "family": "Linux",
+  "name": "Amazon Linux 2023",
+  "rootSizeGbMin": 35,
+  "templateId": 49,
+  "type": "Amazon Linux",
+  "version": "2023"
+ },
+ {
+  "architecture": "x86-64",
+  "driverProfile": "NONE",
+  "family": "Linux",
+  "name": "Amazon Linux 2023",
+  "rootSizeGbMin": 8,
+  "templateId": 49,
+  "type": "Amazon Linux",
+  "version": "2023"
+ },
+ {
+  "architecture": "x86-64",
+  "driverProfile": "NONE",
+  "family": "Linux",
+  "name": "Debian 11",
+  "rootSizeGbMin": 8,
+  "templateId": 36,
+  "type": "Debian",
+  "version": "11"
+ },
+ {
+  "architecture": "x86-64",
+  "driverProfile": "NONE",
+  "family": "Linux",
+  "name": "RHEL 9",
+  "rootSizeGbMin": 10,
+  "templateId": 40,
+  "type": "Red Hat Enterprise Linux",
+  "version": "9"
+ },
+ {
+  "architecture": "x86-64",
+  "driverProfile": "NONE",
+  "family": "Linux",
+  "name": "RHEL 8",
+  "rootSizeGbMin": 10,
+  "templateId": 8,
+  "type": "RHEL",
+  "version": "8"
+ },
+ {
+  "architecture": "x86-64",
+  "driverProfile": "DL-PYTORCH",
+  "family": "Linux",
+  "name": "Ubuntu 22.04 LTS",
+  "rootSizeGbMin": 40,
+  "templateId": 34,
+  "type": "Ubuntu",
+  "version": "22.04"
+ },
+ {
+  "architecture": "x86-64",
+  "driverProfile": "DL-TENSORFLOW",
+  "family": "Linux",
+  "name": "Ubuntu 22.04 LTS",
+  "rootSizeGbMin": 35,
+  "templateId": 34,
+  "type": "Ubuntu",
+  "version": "22.04"
+ },
+ {
+  "architecture": "x86-64",
+  "driverProfile": "NONE",
+  "family": "Linux",
+  "name": "Ubuntu 22.04 LTS",
+  "rootSizeGbMin": 8,
+  "templateId": 34,
+  "type": "Ubuntu",
+  "version": "22.04"
+ },
+ {
+  "architecture": "x86-64",
+  "driverProfile": "DL-BASE",
+  "family": "Linux",
+  "name": "Ubuntu 24.04 LTS",
+  "rootSizeGbMin": 75,
+  "templateId": 48,
+  "type": "Ubuntu",
+  "version": "24.04"
+ },
+ {
+  "architecture": "x86-64",
+  "driverProfile": "NONE",
+  "family": "Linux",
+  "name": "Ubuntu 24.04 LTS",
+  "rootSizeGbMin": 8,
+  "templateId": 48,
+  "type": "Ubuntu",
+  "version": "24.04"
+ },
+ {
+  "architecture": "arm64",
+  "driverProfile": "NONE",
+  "family": "Linux",
+  "name": "Ubuntu 24.04 LTS ARM64",
+  "rootSizeGbMin": 8,
+  "templateId": 50,
+  "type": "Ubuntu",
+  "version": "24.04"
+ },
+ {
+  "architecture": "x86-64",
+  "driverProfile": "NONE",
+  "family": "Linux",
+  "name": "UBUNTU 20.04",
+  "rootSizeGbMin": 8,
+  "templateId": 5,
+  "type": "UBUNTU",
+  "version": "20.04"
+ },
+ {
+  "architecture": "x86-64",
+  "driverProfile": "NONE",
+  "family": "Windows",
+  "name": "Windows Server 2019",
+  "rootSizeGbMin": 30,
+  "templateId": 1,
+  "type": "Windows Server",
+  "version": "2019"
+ },
+ {
+  "architecture": "x86-64",
+  "driverProfile": "NONE",
+  "family": "Windows",
+  "name": "Windows Server 2022",
+  "rootSizeGbMin": 30,
+  "templateId": 45,
+  "type": "Windows Server",
+  "version": "2022"
+ }
+]

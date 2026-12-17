@@ -1,0 +1,150 @@
+package oauth
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/base64"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"strconv"
+	"sync/atomic"
+	"time"
+
+	"golang.org/x/oauth2"
+)
+
+// DefaultLoginTimeout is how long a login waits for the browser.
+const DefaultLoginTimeout = 5 * time.Minute
+
+// LoginOptions are how a login reaches the user.
+type LoginOptions struct {
+	// Open opens the sign-in URL in a browser; nil only prints it. When it
+	// fails, the URL is still printed and the login keeps waiting.
+	Open func(url string) error
+	// Out gets the URL and the notes of the login (stderr).
+	Out io.Writer
+	// Timeout bounds the wait for the browser; 0 is [DefaultLoginTimeout].
+	Timeout time.Duration
+}
+
+// Login signs the user in with the authorization code flow and PKCE S256:
+// it listens on a loopback port, sends the browser to the realm's sign-in
+// page, takes the one callback whose state matches, and exchanges its
+// code. The listener is closed when Login returns, whatever the outcome.
+func (r Realm) Login(ctx context.Context, o LoginOptions) (Tokens, error) {
+	if o.Timeout == 0 {
+		o.Timeout = DefaultLoginTimeout
+	}
+	ln, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")
+	if err != nil {
+		return Tokens{}, fmt.Errorf("listening for the sign-in callback: %w", err)
+	}
+	cb := &callback{state: randomState(), result: make(chan callbackResult, 1)}
+	srv := &http.Server{Handler: cb, ReadHeaderTimeout: 10 * time.Second}
+	go func() { _ = srv.Serve(ln) }()
+	// Close, not Shutdown: the callback page is on the wire before its
+	// result is handed over, and a browser's idle preconnect would hold a
+	// Shutdown for seconds.
+	defer func() { _ = srv.Close() }()
+
+	cfg := r.config(fmt.Sprintf("http://%s/callback", ln.Addr()))
+	verifier := oauth2.GenerateVerifier()
+	r.prompt(o, cfg.AuthCodeURL(cb.state, oauth2.S256ChallengeOption(verifier)))
+
+	code, err := cb.wait(ctx, o.Timeout)
+	if err != nil {
+		return Tokens{}, err
+	}
+	t, err := cfg.Exchange(r.context(ctx), code, oauth2.VerifierOption(verifier))
+	if err != nil {
+		return Tokens{}, fmt.Errorf("signing in: %w", r.tokenError(err))
+	}
+	return fromToken(t), nil
+}
+
+// prompt prints the sign-in URL and opens it when it can.
+func (r Realm) prompt(o LoginOptions, authURL string) {
+	_, _ = fmt.Fprintf(o.Out, "To sign in to emma (%s), open this URL in a browser:\n\n  %s\n\n"+
+		"If the page shows an error, the client %s may not exist on %s.\n", r.Contour.Issuer, authURL, ClientID, r.Contour.Name)
+	if o.Open != nil {
+		if err := o.Open(authURL); err != nil {
+			_, _ = fmt.Fprintf(o.Out, "Could not open a browser (%v): open the URL above.\n", err)
+		}
+	}
+	_, _ = fmt.Fprintf(o.Out, "Waiting for the sign-in (up to %s)...\n", o.Timeout)
+}
+
+// randomState is a 128-bit state of one login.
+func randomState() string {
+	b := make([]byte, 16)
+	_, _ = rand.Read(b) // crypto/rand.Read never fails
+	return base64.RawURLEncoding.EncodeToString(b)
+}
+
+// callback serves the redirect of one login: GET /callback with the
+// login's state, once. A callback with another state is 400 and the login
+// keeps waiting; any other request is 404.
+type callback struct {
+	state  string
+	used   atomic.Bool
+	result chan callbackResult
+}
+
+type callbackResult struct {
+	code string
+	err  error
+}
+
+func (c *callback) ServeHTTP(w http.ResponseWriter, req *http.Request) {
+	q := req.URL.Query()
+	if req.URL.Path != "/callback" {
+		http.NotFound(w, req)
+		return
+	}
+	if q.Get("state") != c.state {
+		http.Error(w, "emma-mcp: this answer does not belong to the sign-in in progress (state mismatch)", http.StatusBadRequest)
+		return
+	}
+	if !c.used.CompareAndSwap(false, true) {
+		http.NotFound(w, req)
+		return
+	}
+	var res callbackResult
+	switch {
+	case q.Get("error") != "":
+		res.err = fmt.Errorf("the sign-in was refused: %s: %s", q.Get("error"), q.Get("error_description"))
+	case q.Get("code") == "":
+		res.err = errors.New("the sign-in answer carries no code")
+	default:
+		res.code = q.Get("code")
+	}
+	status, page := http.StatusOK, "emma-mcp: signed in. You can close this tab.\n"
+	if res.err != nil {
+		status, page = http.StatusBadRequest, fmt.Sprintf("emma-mcp: sign-in failed: %v\n", res.err)
+	}
+	// The whole page goes out before the result: Login closes the listener
+	// as soon as it has the result.
+	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+	w.Header().Set("Content-Length", strconv.Itoa(len(page)))
+	w.WriteHeader(status)
+	_, _ = io.WriteString(w, page)
+	_ = http.NewResponseController(w).Flush()
+	c.result <- res
+}
+
+// wait returns the code of the callback, or why there is none.
+func (c *callback) wait(ctx context.Context, timeout time.Duration) (string, error) {
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+	select {
+	case res := <-c.result:
+		return res.code, res.err
+	case <-timer.C:
+		return "", fmt.Errorf("no sign-in within %s: nothing was stored", timeout)
+	case <-ctx.Done():
+		return "", ctx.Err()
+	}
+}

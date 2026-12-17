@@ -1,0 +1,205 @@
+{
+  "addedProducts": {
+    "autoResolvedAttributes": [
+      {
+        "attributeKey": "immutable",
+        "displayName": "Immutable",
+        "ephemeralId": "00000000-0000-4000-8000-000000000707",
+        "isEditable": true,
+        "resolvedBy": "DEFAULT",
+        "value": false
+      },
+      {
+        "attributeKey": "connectorName",
+        "displayName": "Connector Name",
+        "ephemeralId": "00000000-0000-4000-8000-000000000707",
+        "isEditable": false,
+        "resolvedBy": "EDGE_BINDING",
+        "value": "aws"
+      },
+      {
+        "attributeKey": "protocol",
+        "displayName": "Protocol",
+        "ephemeralId": "00000000-0000-4000-8000-00000000070a",
+        "isEditable": true,
+        "resolvedBy": "DEFAULT",
+        "value": "any"
+      },
+      {
+        "attributeKey": "ports",
+        "displayName": "Ports",
+        "ephemeralId": "00000000-0000-4000-8000-00000000070a",
+        "isEditable": true,
+        "resolvedBy": "DEFAULT",
+        "value": [
+          "any"
+        ]
+      },
+      {
+        "attributeKey": "cidrs",
+        "displayName": "CIDRs",
+        "ephemeralId": "00000000-0000-4000-8000-00000000070a",
+        "isEditable": true,
+        "resolvedBy": "DEFAULT",
+        "value": [
+          "192.0.2.1/32",
+          "192.0.2.2/32",
+          "192.0.2.3/32"
+        ]
+      },
+      {
+        "attributeKey": "description",
+        "displayName": "Description",
+        "ephemeralId": "00000000-0000-4000-8000-00000000070a",
+        "isEditable": true,
+        "resolvedBy": "DEFAULT",
+        "value": "emma management dev"
+      },
+      {
+        "attributeKey": "immutable",
+        "displayName": "Immutable",
+        "ephemeralId": "00000000-0000-4000-8000-00000000070a",
+        "isEditable": true,
+        "resolvedBy": "DEFAULT",
+        "value": true
+      }
+    ],
+    "openAttributes": [
+      {
+        "attributeKey": "name",
+        "displayName": "Name",
+        "ephemeralId": "00000000-0000-4000-8000-000000000707",
+        "isDisabled": false,
+        "isMandatory": true,
+        "isPriceDefining": false,
+        "maxLength": 255
+      },
+      {
+        "attributeKey": "tags",
+        "displayName": "Tags",
+        "ephemeralId": "00000000-0000-4000-8000-000000000707",
+        "isDisabled": false,
+        "isMandatory": false,
+        "isPriceDefining": false
+      },
+      {
+        "attributeKey": "tags",
+        "displayName": "Tags",
+        "ephemeralId": "00000000-0000-4000-8000-00000000070a",
+        "isDisabled": false,
+        "isMandatory": false,
+        "isPriceDefining": false
+      }
+    ],
+    "products": [
+      {
+        "edges": [
+          {
+            "counterpartEphemeralId": "00000000-0000-4000-8000-00000000070a",
+            "edgeId": "00000000-0000-4000-8000-00000000070d",
+            "role": "CHILD",
+            "side": "FROM"
+          }
+        ],
+        "ephemeralId": "00000000-0000-4000-8000-000000000707",
+        "isFromRequest": true,
+        "nodeVersionId": "00000000-0000-4000-8000-00000000070e",
+        "productKey": "security-group",
+        "productName": "Security Group",
+        "quantity": 1,
+        "quantityRequired": 1,
+        "quantityToCreate": 1
+      },
+      {
+        "edges": [
+          {
+            "counterpartEphemeralId": "00000000-0000-4000-8000-000000000707",
+            "edgeId": "00000000-0000-4000-8000-00000000070d",
+            "role": "PARENT",
+            "side": "TO"
+          }
+        ],
+        "ephemeralId": "00000000-0000-4000-8000-00000000070a",
+        "isFromRequest": false,
+        "nodeVersionId": "00000000-0000-4000-8000-000000000712",
+        "productKey": "sg-rule-emma-management",
+        "productName": "Emma Management Rule",
+        "quantity": 1,
+        "quantityRequired": 1,
+        "quantityToCreate": 1
+      }
+    ],
+    "resolvedByUserAttributes": []
+  },
+  "prerequisites": [
+    {
+      "dependentEphemeralIds": [
+        "00000000-0000-4000-8000-0000000e0001"
+      ],
+      "dependentLinks": [
+        {
+          "dependentEphemeralId": "00000000-0000-4000-8000-0000000e0001",
+          "edgeId": "00000000-0000-4000-8000-000000000713",
+          "role": "PARENT",
+          "side": "FROM"
+        }
+      ],
+      "depth": 1,
+      "ephemeralIds": [
+        "00000000-0000-4000-8000-000000000707"
+      ],
+      "matchedAttributes": [
+        {
+          "attributeKey": "connectorName",
+          "value": "aws"
+        }
+      ],
+      "nodeVersionId": "00000000-0000-4000-8000-00000000070e",
+      "productInstances": [],
+      "productKey": "security-group",
+      "quantityRequired": 1,
+      "satisfiedBy": "ADDED"
+    },
+    {
+      "dependentEphemeralIds": [
+        "00000000-0000-4000-8000-0000000e0001"
+      ],
+      "dependentLinks": [
+        {
+          "dependentEphemeralId": "00000000-0000-4000-8000-0000000e0001",
+          "edgeId": "00000000-0000-4000-8000-000000000714",
+          "role": "PARENT",
+          "side": "FROM"
+        }
+      ],
+      "depth": 2,
+      "ephemeralIds": [],
+      "matchedAttributes": [
+        {
+          "attributeKey": "connectorName",
+          "value": "aws"
+        },
+        {
+          "attributeKey": "dataCenterName",
+          "value": "af-south-1"
+        }
+      ],
+      "nodeVersionId": "00000000-0000-4000-8000-00000000070c",
+      "productInstances": [
+        {
+          "productInstanceId": "00000000-0000-4000-8000-0000000007f0",
+          "productKey": "subnet",
+          "productName": "Subnet",
+          "nodeVersionId": "00000000-0000-4000-8000-0000000007f1",
+          "status": "ACTIVE",
+          "parentLinks": [],
+          "projectGroupId": "22222222-2222-4222-8222-222222222222",
+          "projectId": "33333333-3333-4333-8333-333333333333"
+        }
+      ],
+      "productKey": "subnet",
+      "quantityRequired": 1,
+      "satisfiedBy": "INVENTORY"
+    }
+  ]
+}

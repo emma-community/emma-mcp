@@ -1,0 +1,227 @@
+{
+ "content": [
+  {
+   "orderId": "00000000-0000-4000-8000-000000000100",
+   "name": "Delete network-calm-delta-priv and 11 more",
+   "status": "completed",
+   "stage": "DONE",
+   "orderType": "delete",
+   "source": "INVENTORY",
+   "createdBy": {
+    "userUid": "00000000-0000-4000-8000-000000000101"
+   },
+   "createdAt": "2026-11-26T21:40:32.451389Z",
+   "updatedAt": "2026-11-26T21:41:40.73989Z",
+   "finishedAt": "2026-11-26T21:41:40.73989Z",
+   "resources": [
+    {
+     "productKey": "network",
+     "count": 2
+    },
+    {
+     "productKey": "security-group",
+     "count": 2
+    },
+    {
+     "productKey": "subnet",
+     "count": 2
+    },
+    {
+     "productKey": "subnetwork",
+     "count": 2
+    },
+    {
+     "productKey": "virtual-machine",
+     "count": 2
+    },
+    {
+     "productKey": "volume",
+     "count": 2
+    }
+   ]
+  },
+  {
+   "orderId": "00000000-0000-4000-8000-000000000102",
+   "name": "retest-1126b-hetzner-private",
+   "status": "completed",
+   "stage": "DONE",
+   "orderType": "create",
+   "source": "PLAN",
+   "createdBy": {
+    "userUid": "00000000-0000-4000-8000-000000000101"
+   },
+   "deploymentPlanId": "00000000-0000-4000-8000-000000000103",
+   "priceAtLaunch": {
+    "monthlyAmount": 5.49,
+    "currency": "EUR"
+   },
+   "createdAt": "2026-11-26T21:39:46.709596Z",
+   "updatedAt": "2026-11-26T21:40:14.180269Z",
+   "finishedAt": "2026-11-26T21:40:14.180269Z",
+   "resources": [
+    {
+     "productKey": "network",
+     "count": 1
+    },
+    {
+     "productKey": "security-group",
+     "count": 1
+    },
+    {
+     "productKey": "subnet",
+     "count": 1
+    },
+    {
+     "productKey": "subnetwork",
+     "count": 1
+    },
+    {
+     "productKey": "virtual-machine",
+     "count": 1
+    },
+    {
+     "productKey": "volume",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "orderId": "00000000-0000-4000-8000-000000000104",
+   "name": "retest-1126b-nebius",
+   "status": "failed",
+   "stage": "ATTENTION",
+   "statusReason": "QUOTA: createInstance: ConnectorFailure: quota [8]: RESOURCE_EXHAUSTED: Quota limit exceeded. Exceeded limit for container tenant-e00vs0b0m7zgfxwntd, quota compute.instance.non-gpu.vcpu.",
+   "orderType": "create",
+   "source": "PLAN",
+   "createdBy": {
+    "userUid": "00000000-0000-4000-8000-000000000101"
+   },
+   "deploymentPlanId": "00000000-0000-4000-8000-000000000105",
+   "priceAtLaunch": {
+    "monthlyAmount": 91.9382,
+    "currency": "EUR"
+   },
+   "createdAt": "2026-11-26T21:37:44.475702Z",
+   "updatedAt": "2026-11-26T21:38:19.682598Z",
+   "finishedAt": "2026-11-26T21:38:19.682598Z",
+   "resources": [
+    {
+     "productKey": "network",
+     "count": 1
+    },
+    {
+     "productKey": "security-group",
+     "count": 1
+    },
+    {
+     "productKey": "subnet",
+     "count": 1
+    },
+    {
+     "productKey": "subnetwork",
+     "count": 1
+    },
+    {
+     "productKey": "virtual-machine",
+     "count": 1
+    },
+    {
+     "productKey": "volume",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "orderId": "00000000-0000-4000-8000-000000000106",
+   "name": "retest-1126b-hetzner",
+   "status": "completed",
+   "stage": "DONE",
+   "orderType": "create",
+   "source": "PLAN",
+   "createdBy": {
+    "userUid": "00000000-0000-4000-8000-000000000101"
+   },
+   "deploymentPlanId": "00000000-0000-4000-8000-000000000107",
+   "priceAtLaunch": {
+    "monthlyAmount": 5.49,
+    "currency": "EUR"
+   },
+   "createdAt": "2026-11-26T21:37:43.316273Z",
+   "updatedAt": "2026-11-26T21:38:29.528697Z",
+   "finishedAt": "2026-11-26T21:38:29.528697Z",
+   "resources": [
+    {
+     "productKey": "network",
+     "count": 1
+    },
+    {
+     "productKey": "security-group",
+     "count": 1
+    },
+    {
+     "productKey": "subnet",
+     "count": 1
+    },
+    {
+     "productKey": "subnetwork",
+     "count": 1
+    },
+    {
+     "productKey": "virtual-machine",
+     "count": 1
+    },
+    {
+     "productKey": "volume",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "orderId": "00000000-0000-4000-8000-000000000108",
+   "name": "Delete network-misty-birch and 4 more",
+   "status": "completed",
+   "stage": "DONE",
+   "orderType": "delete",
+   "source": "INVENTORY",
+   "createdBy": {
+    "userUid": "00000000-0000-4000-8000-000000000101"
+   },
+   "createdAt": "2026-11-26T14:36:38.972455Z",
+   "updatedAt": "2026-11-26T14:39:29.914276Z",
+   "finishedAt": "2026-11-26T14:39:29.914276Z",
+   "resources": [
+    {
+     "productKey": "network",
+     "count": 1
+    },
+    {
+     "productKey": "subnet",
+     "count": 1
+    },
+    {
+     "productKey": "subnetwork",
+     "count": 1
+    },
+    {
+     "productKey": "virtual-machine",
+     "count": 1
+    },
+    {
+     "productKey": "volume",
+     "count": 1
+    }
+   ]
+  }
+ ],
+ "page": {
+  "number": 0,
+  "size": 5,
+  "totalElements": 102,
+  "totalPages": 21
+ },
+ "counts": {
+  "deploying": 0,
+  "done": 87,
+  "attention": 15
+ }
+}

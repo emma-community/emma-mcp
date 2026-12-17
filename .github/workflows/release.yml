@@ -1,0 +1,45 @@
+name: Release
+
+# A tag v* (e.g. v0.1.0-rc.1) builds emma-mcp for darwin/linux/windows ×
+# amd64/arm64 and attaches the archives and checksums.txt to a GitHub release
+# in this repository. Every release is a pre-release while emma-mcp is
+# experimental (.goreleaser.yaml, release.prerelease). Nothing is published
+# anywhere else.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: go mod tidy -diff
+      # A release names the SDK by tag, never by a pseudo-version.
+      - name: SDK is pinned to a tag
+        run: make check-sdk-pin
+      - run: make vet test
+      # goreleaser's sboms: step runs syft; install it from a pinned action.
+      - uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          distribution: goreleaser
+          version: v2.20.3
+          args: release --clean
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

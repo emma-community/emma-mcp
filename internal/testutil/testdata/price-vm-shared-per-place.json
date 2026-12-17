@@ -1,0 +1,843 @@
+{
+ "currency": "EUR",
+ "confidence": "ESTIMATED",
+ "exchangeRate": 0.91793648,
+ "lines": [
+  {
+   "ephemeralId": "{{line0}}",
+   "productKey": "virtual-machine",
+   "sku": "00000000-0000-4000-8000-0000000008a1",
+   "monthlyAmount": 3.202,
+   "componentBreakdown": [
+    {
+     "componentKey": "compute",
+     "billingUnit": "MONTHS",
+     "quantity": 1,
+     "unitPrice": 3.202,
+     "subtotal": 3.202
+    }
+   ]
+  },
+  {
+   "ephemeralId": "{{line1}}",
+   "productKey": "volume",
+   "sku": "00000000-0000-4000-8000-0000000008a2",
+   "monthlyAmount": 2.288,
+   "componentBreakdown": [
+    {
+     "componentKey": "systemVolume",
+     "billingUnit": "MONTHS",
+     "quantity": 1,
+     "unitPrice": 2.288,
+     "subtotal": 2.288
+    }
+   ]
+  }
+ ],
+ "variants": [
+  {
+   "variantId": "AWS:aws-af-south-1",
+   "providerCode": "AWS",
+   "locationCode": "aws-af-south-1",
+   "totalMonthlyAmount": 5.49,
+   "answeredAttributes": [
+    {
+     "attributeKey": "dataCenterName",
+     "value": "af-south-1",
+     "ephemeralIds": [
+      "{{line0}}",
+      "{{line1}}"
+     ]
+    },
+    {
+     "attributeKey": "cpuCount",
+     "value": "2",
+     "ephemeralIds": [
+      "{{line0}}"
+     ]
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "value": "4096",
+     "ephemeralIds": [
+      "{{line0}}"
+     ]
+    },
+    {
+     "attributeKey": "sizeGb",
+     "value": "40",
+     "ephemeralIds": [
+      "{{line1}}"
+     ]
+    }
+   ],
+   "chosenConfiguration": [
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "dataCenterName",
+     "value": "af-south-1"
+    },
+    {
+     "ephemeralId": "{{line1}}",
+     "attributeKey": "dataCenterName",
+     "value": "af-south-1"
+    },
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "providerComputeType",
+     "value": "t3.small"
+    },
+    {
+     "ephemeralId": "{{line1}}",
+     "attributeKey": "providerDiskType",
+     "value": "SSD"
+    },
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "cpuCount",
+     "value": "2"
+    },
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "ramSizeMb",
+     "value": "4096"
+    },
+    {
+     "ephemeralId": "{{line1}}",
+     "attributeKey": "sizeGb",
+     "value": "40"
+    }
+   ],
+   "divergences": []
+  },
+  {
+   "variantId": "AWS:aws-eu-west-3",
+   "providerCode": "AWS",
+   "locationCode": "aws-eu-west-3",
+   "totalMonthlyAmount": 5.49,
+   "answeredAttributes": [
+    {
+     "attributeKey": "dataCenterName",
+     "value": "eu-west-3",
+     "ephemeralIds": [
+      "{{line0}}",
+      "{{line1}}"
+     ]
+    },
+    {
+     "attributeKey": "cpuCount",
+     "value": "2",
+     "ephemeralIds": [
+      "{{line0}}"
+     ]
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "value": "1024",
+     "ephemeralIds": [
+      "{{line0}}"
+     ]
+    },
+    {
+     "attributeKey": "sizeGb",
+     "value": "8",
+     "ephemeralIds": [
+      "{{line1}}"
+     ]
+    }
+   ],
+   "chosenConfiguration": [
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "dataCenterName",
+     "value": "eu-west-3"
+    },
+    {
+     "ephemeralId": "{{line1}}",
+     "attributeKey": "dataCenterName",
+     "value": "eu-west-3"
+    },
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "providerComputeType",
+     "value": "t3.micro"
+    },
+    {
+     "ephemeralId": "{{line1}}",
+     "attributeKey": "providerDiskType",
+     "value": "SSD"
+    },
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "cpuCount",
+     "value": "2"
+    },
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "ramSizeMb",
+     "value": "1024"
+    },
+    {
+     "ephemeralId": "{{line1}}",
+     "attributeKey": "sizeGb",
+     "value": "8"
+    }
+   ],
+   "divergences": []
+  },
+  {
+   "variantId": "AWS:aws-eu-west-3#2",
+   "providerCode": "AWS",
+   "locationCode": "aws-eu-west-3",
+   "totalMonthlyAmount": 7.1,
+   "answeredAttributes": [
+    {
+     "attributeKey": "dataCenterName",
+     "value": "eu-west-3",
+     "ephemeralIds": [
+      "{{line0}}",
+      "{{line1}}"
+     ]
+    },
+    {
+     "attributeKey": "cpuCount",
+     "value": "2",
+     "ephemeralIds": [
+      "{{line0}}"
+     ]
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "value": "2048",
+     "ephemeralIds": [
+      "{{line0}}"
+     ]
+    },
+    {
+     "attributeKey": "sizeGb",
+     "value": "8",
+     "ephemeralIds": [
+      "{{line1}}"
+     ]
+    },
+    {
+     "attributeKey": "providerComputeType",
+     "value": "t3.small",
+     "ephemeralIds": [
+      "{{line0}}"
+     ]
+    }
+   ],
+   "chosenConfiguration": [
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "dataCenterName",
+     "value": "eu-west-3"
+    },
+    {
+     "ephemeralId": "{{line1}}",
+     "attributeKey": "dataCenterName",
+     "value": "eu-west-3"
+    },
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "providerComputeType",
+     "value": "t3.small"
+    },
+    {
+     "ephemeralId": "{{line1}}",
+     "attributeKey": "providerDiskType",
+     "value": "SSD"
+    },
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "cpuCount",
+     "value": "2"
+    },
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "ramSizeMb",
+     "value": "2048"
+    },
+    {
+     "ephemeralId": "{{line1}}",
+     "attributeKey": "sizeGb",
+     "value": "8"
+    }
+   ],
+   "divergences": []
+  },
+  {
+   "variantId": "AWS:aws-af-south-1#2",
+   "providerCode": "AWS",
+   "locationCode": "aws-af-south-1",
+   "totalMonthlyAmount": 9.12,
+   "answeredAttributes": [
+    {
+     "attributeKey": "dataCenterName",
+     "value": "af-south-1",
+     "ephemeralIds": [
+      "{{line0}}",
+      "{{line1}}"
+     ]
+    },
+    {
+     "attributeKey": "cpuCount",
+     "value": "2",
+     "ephemeralIds": [
+      "{{line0}}"
+     ]
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "value": "8192",
+     "ephemeralIds": [
+      "{{line0}}"
+     ]
+    },
+    {
+     "attributeKey": "sizeGb",
+     "value": "40",
+     "ephemeralIds": [
+      "{{line1}}"
+     ]
+    },
+    {
+     "attributeKey": "providerComputeType",
+     "value": "t3.medium",
+     "ephemeralIds": [
+      "{{line0}}"
+     ]
+    }
+   ],
+   "chosenConfiguration": [
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "dataCenterName",
+     "value": "af-south-1"
+    },
+    {
+     "ephemeralId": "{{line1}}",
+     "attributeKey": "dataCenterName",
+     "value": "af-south-1"
+    },
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "providerComputeType",
+     "value": "t3.medium"
+    },
+    {
+     "ephemeralId": "{{line1}}",
+     "attributeKey": "providerDiskType",
+     "value": "SSD"
+    },
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "cpuCount",
+     "value": "2"
+    },
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "ramSizeMb",
+     "value": "8192"
+    },
+    {
+     "ephemeralId": "{{line1}}",
+     "attributeKey": "sizeGb",
+     "value": "40"
+    }
+   ],
+   "divergences": []
+  },
+  {
+   "variantId": "GCP:gcp-europe-west1",
+   "providerCode": "GCP",
+   "locationCode": "gcp-europe-west1",
+   "totalMonthlyAmount": 11.49,
+   "answeredAttributes": [
+    {
+     "attributeKey": "dataCenterName",
+     "value": "europe-west1",
+     "ephemeralIds": [
+      "{{line0}}",
+      "{{line1}}"
+     ]
+    },
+    {
+     "attributeKey": "cpuCount",
+     "value": "2",
+     "ephemeralIds": [
+      "{{line0}}"
+     ]
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "value": "2048",
+     "ephemeralIds": [
+      "{{line0}}"
+     ]
+    },
+    {
+     "attributeKey": "sizeGb",
+     "value": "10",
+     "ephemeralIds": [
+      "{{line1}}"
+     ]
+    }
+   ],
+   "chosenConfiguration": [
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "dataCenterName",
+     "value": "europe-west1"
+    },
+    {
+     "ephemeralId": "{{line1}}",
+     "attributeKey": "dataCenterName",
+     "value": "europe-west1"
+    },
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "providerComputeType",
+     "value": "e2-small"
+    },
+    {
+     "ephemeralId": "{{line1}}",
+     "attributeKey": "providerDiskType",
+     "value": "SSD"
+    },
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "cpuCount",
+     "value": "2"
+    },
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "ramSizeMb",
+     "value": "2048"
+    },
+    {
+     "ephemeralId": "{{line1}}",
+     "attributeKey": "sizeGb",
+     "value": "10"
+    }
+   ],
+   "divergences": []
+  },
+  {
+   "variantId": "AWS:aws-af-south-1#3",
+   "providerCode": "AWS",
+   "locationCode": "aws-af-south-1",
+   "totalMonthlyAmount": 16.8,
+   "answeredAttributes": [
+    {
+     "attributeKey": "dataCenterName",
+     "value": "af-south-1",
+     "ephemeralIds": [
+      "{{line0}}",
+      "{{line1}}"
+     ]
+    },
+    {
+     "attributeKey": "cpuCount",
+     "value": "2",
+     "ephemeralIds": [
+      "{{line0}}"
+     ]
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "value": "16384",
+     "ephemeralIds": [
+      "{{line0}}"
+     ]
+    },
+    {
+     "attributeKey": "sizeGb",
+     "value": "40",
+     "ephemeralIds": [
+      "{{line1}}"
+     ]
+    },
+    {
+     "attributeKey": "providerComputeType",
+     "value": "t3.large",
+     "ephemeralIds": [
+      "{{line0}}"
+     ]
+    }
+   ],
+   "chosenConfiguration": [
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "dataCenterName",
+     "value": "af-south-1"
+    },
+    {
+     "ephemeralId": "{{line1}}",
+     "attributeKey": "dataCenterName",
+     "value": "af-south-1"
+    },
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "providerComputeType",
+     "value": "t3.large"
+    },
+    {
+     "ephemeralId": "{{line1}}",
+     "attributeKey": "providerDiskType",
+     "value": "SSD"
+    },
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "cpuCount",
+     "value": "2"
+    },
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "ramSizeMb",
+     "value": "16384"
+    },
+    {
+     "ephemeralId": "{{line1}}",
+     "attributeKey": "sizeGb",
+     "value": "40"
+    }
+   ],
+   "divergences": []
+  },
+  {
+   "variantId": "GCP:gcp-europe-west1#2",
+   "providerCode": "GCP",
+   "locationCode": "gcp-europe-west1",
+   "totalMonthlyAmount": 17.3,
+   "answeredAttributes": [
+    {
+     "attributeKey": "dataCenterName",
+     "value": "europe-west1",
+     "ephemeralIds": [
+      "{{line0}}",
+      "{{line1}}"
+     ]
+    },
+    {
+     "attributeKey": "cpuCount",
+     "value": "2",
+     "ephemeralIds": [
+      "{{line0}}"
+     ]
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "value": "4096",
+     "ephemeralIds": [
+      "{{line0}}"
+     ]
+    },
+    {
+     "attributeKey": "sizeGb",
+     "value": "10",
+     "ephemeralIds": [
+      "{{line1}}"
+     ]
+    },
+    {
+     "attributeKey": "providerComputeType",
+     "value": "e2-medium",
+     "ephemeralIds": [
+      "{{line0}}"
+     ]
+    }
+   ],
+   "chosenConfiguration": [
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "dataCenterName",
+     "value": "europe-west1"
+    },
+    {
+     "ephemeralId": "{{line1}}",
+     "attributeKey": "dataCenterName",
+     "value": "europe-west1"
+    },
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "providerComputeType",
+     "value": "e2-medium"
+    },
+    {
+     "ephemeralId": "{{line1}}",
+     "attributeKey": "providerDiskType",
+     "value": "SSD"
+    },
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "cpuCount",
+     "value": "2"
+    },
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "ramSizeMb",
+     "value": "4096"
+    },
+    {
+     "ephemeralId": "{{line1}}",
+     "attributeKey": "sizeGb",
+     "value": "10"
+    }
+   ],
+   "divergences": []
+  },
+  {
+   "variantId": "AZURE:azure-westeurope",
+   "providerCode": "AZURE",
+   "locationCode": "azure-westeurope",
+   "totalMonthlyAmount": 19.49,
+   "answeredAttributes": [
+    {
+     "attributeKey": "dataCenterName",
+     "value": "westeurope",
+     "ephemeralIds": [
+      "{{line0}}",
+      "{{line1}}"
+     ]
+    },
+    {
+     "attributeKey": "cpuCount",
+     "value": "1",
+     "ephemeralIds": [
+      "{{line0}}"
+     ]
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "value": "2048",
+     "ephemeralIds": [
+      "{{line0}}"
+     ]
+    },
+    {
+     "attributeKey": "sizeGb",
+     "value": "30",
+     "ephemeralIds": [
+      "{{line1}}"
+     ]
+    }
+   ],
+   "chosenConfiguration": [
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "dataCenterName",
+     "value": "westeurope"
+    },
+    {
+     "ephemeralId": "{{line1}}",
+     "attributeKey": "dataCenterName",
+     "value": "westeurope"
+    },
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "providerComputeType",
+     "value": "B1ms"
+    },
+    {
+     "ephemeralId": "{{line1}}",
+     "attributeKey": "providerDiskType",
+     "value": "SSD"
+    },
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "cpuCount",
+     "value": "1"
+    },
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "ramSizeMb",
+     "value": "2048"
+    },
+    {
+     "ephemeralId": "{{line1}}",
+     "attributeKey": "sizeGb",
+     "value": "30"
+    }
+   ],
+   "divergences": []
+  },
+  {
+   "variantId": "GCP:gcp-europe-west1#3",
+   "providerCode": "GCP",
+   "locationCode": "gcp-europe-west1",
+   "totalMonthlyAmount": 31.4,
+   "answeredAttributes": [
+    {
+     "attributeKey": "dataCenterName",
+     "value": "europe-west1",
+     "ephemeralIds": [
+      "{{line0}}",
+      "{{line1}}"
+     ]
+    },
+    {
+     "attributeKey": "cpuCount",
+     "value": "2",
+     "ephemeralIds": [
+      "{{line0}}"
+     ]
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "value": "16384",
+     "ephemeralIds": [
+      "{{line0}}"
+     ]
+    },
+    {
+     "attributeKey": "sizeGb",
+     "value": "10",
+     "ephemeralIds": [
+      "{{line1}}"
+     ]
+    },
+    {
+     "attributeKey": "providerComputeType",
+     "value": "e2-highmem-2",
+     "ephemeralIds": [
+      "{{line0}}"
+     ]
+    }
+   ],
+   "chosenConfiguration": [
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "dataCenterName",
+     "value": "europe-west1"
+    },
+    {
+     "ephemeralId": "{{line1}}",
+     "attributeKey": "dataCenterName",
+     "value": "europe-west1"
+    },
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "providerComputeType",
+     "value": "e2-highmem-2"
+    },
+    {
+     "ephemeralId": "{{line1}}",
+     "attributeKey": "providerDiskType",
+     "value": "SSD"
+    },
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "cpuCount",
+     "value": "2"
+    },
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "ramSizeMb",
+     "value": "16384"
+    },
+    {
+     "ephemeralId": "{{line1}}",
+     "attributeKey": "sizeGb",
+     "value": "10"
+    }
+   ],
+   "divergences": []
+  },
+  {
+   "variantId": "AZURE:azure-westeurope#2",
+   "providerCode": "AZURE",
+   "locationCode": "azure-westeurope",
+   "totalMonthlyAmount": 34.1,
+   "answeredAttributes": [
+    {
+     "attributeKey": "dataCenterName",
+     "value": "westeurope",
+     "ephemeralIds": [
+      "{{line0}}",
+      "{{line1}}"
+     ]
+    },
+    {
+     "attributeKey": "cpuCount",
+     "value": "2",
+     "ephemeralIds": [
+      "{{line0}}"
+     ]
+    },
+    {
+     "attributeKey": "ramSizeMb",
+     "value": "4096",
+     "ephemeralIds": [
+      "{{line0}}"
+     ]
+    },
+    {
+     "attributeKey": "sizeGb",
+     "value": "30",
+     "ephemeralIds": [
+      "{{line1}}"
+     ]
+    },
+    {
+     "attributeKey": "providerComputeType",
+     "value": "B2s",
+     "ephemeralIds": [
+      "{{line0}}"
+     ]
+    }
+   ],
+   "chosenConfiguration": [
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "dataCenterName",
+     "value": "westeurope"
+    },
+    {
+     "ephemeralId": "{{line1}}",
+     "attributeKey": "dataCenterName",
+     "value": "westeurope"
+    },
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "providerComputeType",
+     "value": "B2s"
+    },
+    {
+     "ephemeralId": "{{line1}}",
+     "attributeKey": "providerDiskType",
+     "value": "SSD"
+    },
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "cpuCount",
+     "value": "2"
+    },
+    {
+     "ephemeralId": "{{line0}}",
+     "attributeKey": "ramSizeMb",
+     "value": "4096"
+    },
+    {
+     "ephemeralId": "{{line1}}",
+     "attributeKey": "sizeGb",
+     "value": "30"
+    }
+   ],
+   "divergences": []
+  }
+ ],
+ "keysConsidered": 4,
+ "excludedKeys": [
+  {
+   "ephemeralIds": [
+    "{{line0}}"
+   ],
+   "locationCode": "UNKNOWN",
+   "providerCode": "UNKNOWN",
+   "reason": "NO_COMPATIBLE_COMBINATION"
+  }
+ ],
+ "totalMonthlyAmount": 5.49
+}

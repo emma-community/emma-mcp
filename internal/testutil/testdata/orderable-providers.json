@@ -1,0 +1,61 @@
+{
+ "providers": [
+  {
+   "providerCode": "AWS",
+   "connectorNames": [
+    "aws"
+   ],
+   "accountRequired": true
+  },
+  {
+   "providerCode": "AZURE",
+   "connectorNames": [
+    "azure"
+   ],
+   "accountRequired": true
+  },
+  {
+   "providerCode": "GCP",
+   "connectorNames": [
+    "gcp"
+   ],
+   "accountRequired": true
+  },
+  {
+   "providerCode": "MEGAPORT",
+   "connectorNames": [
+    "megaport"
+   ],
+   "accountRequired": false
+  },
+  {
+   "providerCode": "OVH",
+   "connectorNames": [
+    "ovh"
+   ],
+   "accountRequired": true
+  },
+  {
+   "providerCode": "DO",
+   "connectorNames": [
+    "digitalocean"
+   ],
+   "accountRequired": true
+  },
+  {
+   "providerCode": "EMMA",
+   "connectorNames": [
+    "cloudstack"
+   ],
+   "accountRequired": false
+  },
+  {
+   "providerCode": "TWO",
+   "connectorNames": [
+    "two-a",
+    "two-b"
+   ],
+   "accountRequired": false
+  }
+ ]
+}

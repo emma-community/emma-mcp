@@ -1,0 +1,137 @@
+{
+ "autoPeeringRefusals": [],
+ "autoResolvedAttributes": [
+  {
+   "attributeKey": "connectorVersion",
+   "displayName": "Connector Version",
+   "ephemeralId": "00000000-0000-4000-8000-000000000027",
+   "isEditable": true,
+   "resolvedBy": "DEFAULT",
+   "value": "1.0.0"
+  },
+  {
+   "attributeKey": "mtu",
+   "displayName": "MTU",
+   "ephemeralId": "00000000-0000-4000-8000-000000000027",
+   "isEditable": true,
+   "resolvedBy": "DEFAULT",
+   "value": 1500
+  },
+  {
+   "attributeKey": "connectionType",
+   "displayName": "Connection Type (deprecated)",
+   "ephemeralId": "00000000-0000-4000-8000-000000000027",
+   "isEditable": true,
+   "permittedValues": [
+    "DIRECT_CONNECT",
+    "INTERNET_CONNECT"
+   ],
+   "resolvedBy": "DEFAULT",
+   "value": "INTERNET_CONNECT"
+  }
+ ],
+ "blockers": [],
+ "isExecutable": true,
+ "moneyVerdict": {
+  "checkedLimits": [],
+  "isWithinLimits": null,
+  "reason": null,
+  "status": "DISABLED"
+ },
+ "name": "sdk-b4-live",
+ "openAttributes": [
+  {
+   "attributeKey": "dataCenterName",
+   "displayName": "Data Center Name",
+   "ephemeralId": "00000000-0000-4000-8000-000000000027",
+   "isDisabled": false,
+   "isMandatory": false,
+   "isPriceDefining": false
+  },
+  {
+   "attributeKey": "description",
+   "displayName": "Description",
+   "ephemeralId": "00000000-0000-4000-8000-000000000027",
+   "isDisabled": false,
+   "isMandatory": false,
+   "isPriceDefining": false,
+   "maxLength": 255
+  },
+  {
+   "attributeKey": "tags",
+   "displayName": "Tags",
+   "ephemeralId": "00000000-0000-4000-8000-000000000027",
+   "isDisabled": false,
+   "isMandatory": false,
+   "isPriceDefining": false
+  },
+  {
+   "attributeKey": "connectorName",
+   "displayName": "Connector Name",
+   "ephemeralId": "00000000-0000-4000-8000-000000000027",
+   "isDisabled": false,
+   "isMandatory": false,
+   "isPriceDefining": false
+  }
+ ],
+ "productCount": 1,
+ "products": [
+  {
+   "attributes": [
+    {
+     "attributeKey": "name",
+     "decidedBy": "CALLER_INPUT",
+     "value": "sdk-b4-live"
+    }
+   ],
+   "builtOnNodeVersionId": "00000000-0000-4000-8000-000000000026",
+   "ephemeralId": "00000000-0000-4000-8000-000000000027",
+   "links": [],
+   "operationAttributes": [],
+   "operationType": "CREATE",
+   "origin": "REQUESTED",
+   "productKey": "network",
+   "quantity": 1
+  }
+ ],
+ "projectGroupId": "22222222-2222-4222-8222-222222222222",
+ "projectId": "33333333-3333-4333-8333-333333333333",
+ "projection": {
+  "blastRadius": {
+   "affectedInstanceCount": 0,
+   "affectedProductInstanceIds": []
+  },
+  "costDelta": {
+   "confidence": "ESTIMATED",
+   "currency": "EUR",
+   "currentMonthlyAmount": 0,
+   "deltaMonthlyAmount": 0,
+   "proposedMonthlyAmount": 0
+  },
+  "limitVerdict": {
+   "isWithinLimits": true
+  },
+  "operations": [
+   {
+    "ephemeralId": "00000000-0000-4000-8000-000000000027",
+    "isDerived": false,
+    "operationType": "CREATE",
+    "productKey": "network",
+    "reversibilityClass": "REVERSIBLE",
+    "sequence": 1
+   }
+  ]
+ },
+ "repairs": [],
+ "resolvedByUserAttributes": [
+  {
+   "attributeKey": "name",
+   "displayName": "Name",
+   "ephemeralId": "00000000-0000-4000-8000-000000000027",
+   "isEditable": true,
+   "maxLength": 255,
+   "resolvedBy": "USER",
+   "value": "sdk-b4-live"
+  }
+ ]
+}

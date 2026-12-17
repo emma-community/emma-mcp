@@ -1,0 +1,26 @@
+{
+ "currency": "EUR",
+ "confidence": "ESTIMATED",
+ "exchangeRate": 0.91793648,
+ "lines": [],
+ "variants": [],
+ "keysConsidered": 0,
+ "excludedKeys": [
+  {
+   "ephemeralIds": [
+    "{{line0}}"
+   ],
+   "locationCode": "UNKNOWN",
+   "providerCode": "UNKNOWN",
+   "reason": "NO_COMPATIBLE_COMBINATION"
+  },
+  {
+   "ephemeralIds": [
+    "{{line1}}"
+   ],
+   "locationCode": "UNKNOWN",
+   "providerCode": "UNKNOWN",
+   "reason": "NO_COMPATIBLE_COMBINATION"
+  }
+ ]
+}

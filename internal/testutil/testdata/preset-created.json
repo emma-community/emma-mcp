@@ -1,0 +1,51 @@
+{
+ "presetId": "00000000-0000-4000-8000-000000000301",
+ "presetKey": "cli-preset",
+ "parentPresetId": null,
+ "scopeId": "33333333-3333-4333-8333-333333333333",
+ "scopeLevel": "PROJECT",
+ "presetType": "ORDER_TEMPLATE",
+ "name": "cli-preset",
+ "description": "a test preset",
+ "tags": {},
+ "publishedVersionNo": null,
+ "draftVersionNo": 1,
+ "draftRevision": 1,
+ "versionId": "00000000-0000-4000-8000-000000000302",
+ "versionNo": 1,
+ "versionStatus": "DRAFT",
+ "clonedFromVersionNo": null,
+ "secretsChanged": false,
+ "definition": {
+  "products": [
+   {
+    "ephemeralId": "00000000-0000-4000-8000-000000000303",
+    "productId": "00000000-0000-4000-8000-000000000304",
+    "productKey": "network",
+    "role": null,
+    "scopeType": "project",
+    "nodeVersionIds": [
+     "00000000-0000-4000-8000-000000000305"
+    ],
+    "links": null,
+    "displayOrder": 0
+   }
+  ],
+  "attributeSets": [],
+  "guards": []
+ },
+ "needsRevalidation": false,
+ "catalogValidatedAt": "2026-11-10T17:21:38.310398Z",
+ "createdBy": "1001",
+ "createdAt": "2026-11-10T17:21:37.018816Z",
+ "updatedBy": "1001",
+ "updatedAt": "2026-11-10T17:21:38.343883Z",
+ "publishedBy": null,
+ "publishedAt": null,
+ "deprecatedAt": null,
+ "deletedBy": null,
+ "deletedAt": null,
+ "isDeployable": true,
+ "undeployableReason": null,
+ "cleanupOrderIds": null
+}

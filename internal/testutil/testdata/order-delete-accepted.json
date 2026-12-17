@@ -1,0 +1,10 @@
+{
+ "orderId": "00000000-0000-4000-8000-00000000012a",
+ "status": "ACCEPTED",
+ "productInstances": [
+  {
+   "productInstanceId": "00000000-0000-4000-8000-00000000010a",
+   "action": "DELETE"
+  }
+ ]
+}
