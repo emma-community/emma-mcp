@@ -330,3 +330,47 @@ func TestFileStore_IOErrors(t *testing.T) {
 		t.Errorf("the file is gone: %v", err)
 	}
 }
+
+// TestFileStore_Modes: the sign-in directory is closed to 0700 again when
+// it was opened up, and a file replaced over a 0644 one is 0600 (Unix).
+func TestFileStore_Modes(t *testing.T) {
+	unixOnly(t)
+	dir := filepath.Join(t.TempDir(), "logins")
+	if err := os.Mkdir(dir, 0o755); err != nil { //nolint:gosec // a directory opened up on purpose
+		t.Fatal(err)
+	}
+	f := NewFileStoreIn(dir)
+	s := Session{RefreshToken: "r", SID: "s"}
+	if err := f.Save(testIssuer, s); err != nil {
+		t.Fatal(err)
+	}
+	if di, _ := os.Stat(dir); di.Mode().Perm() != 0o700 {
+		t.Errorf("directory %v, want 0700", di.Mode().Perm())
+	}
+	if err := os.Chmod(f.Path(testIssuer), 0o644); err != nil { //nolint:gosec // a file opened up on purpose
+		t.Fatal(err)
+	}
+	if err := f.Save(testIssuer, Session{RefreshToken: "r2", SID: "s2"}); err != nil {
+		t.Fatal(err)
+	}
+	if fi, _ := os.Stat(f.Path(testIssuer)); fi.Mode().Perm() != 0o600 {
+		t.Errorf("file %v, want 0600", fi.Mode().Perm())
+	}
+}
+
+// TestFileStore_FailedWriteLeavesNoTemp: a write whose rename fails (a
+// directory in place of the file) leaves no temporary file behind.
+func TestFileStore_FailedWriteLeavesNoTemp(t *testing.T) {
+	dir := t.TempDir()
+	f := NewFileStoreIn(dir)
+	if err := os.MkdirAll(filepath.Join(f.Path(testIssuer), "x"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.write(testIssuer, Session{RefreshToken: "r", SID: "s"}); err == nil ||
+		!strings.HasPrefix(err.Error(), "cannot write the sign-in file: ") {
+		t.Errorf("write: %v", err)
+	}
+	if tmp, _ := filepath.Glob(filepath.Join(dir, ".login-*.tmp")); len(tmp) != 0 {
+		t.Errorf("left behind: %v", tmp)
+	}
+}

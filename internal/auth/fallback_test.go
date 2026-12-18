@@ -13,6 +13,7 @@ import (
 
 	"github.com/zalando/go-keyring"
 
+	"github.com/emma-community/emma-mcp/internal/errclass"
 	"github.com/emma-community/emma-mcp/internal/testutil"
 )
 
@@ -162,14 +163,16 @@ func TestFallbackStore_NoKeychain(t *testing.T) {
 }
 
 // TestFallbackStore_NoKeychainNoFile is R12: with no keychain and no file
-// Load answers the keychain's error (stdio then uses the service app).
+// nothing is stored: Load is "not signed in" (stdio then uses the service
+// app, with no keychain note), and so is a refresh after a logout, as the
+// Store contract says.
 func TestFallbackStore_NoKeychainNoFile(t *testing.T) {
 	fb, k, _, warn := fallback(t)
 	k.err = noDBus
-	if _, err := fb.Load(testIssuer); err != noDBus { //nolint:errorlint // the keychain's own error, not wrapped
+	if _, err := fb.Load(testIssuer); err != ErrNotSignedIn { //nolint:errorlint // the sentinel itself, no keychain error in it
 		t.Errorf("Load: %v", err)
 	}
-	if err := fb.SaveIfSession(testIssuer, Session{RefreshToken: "r", SID: "s"}); err != noDBus { //nolint:errorlint // the keychain's own error, not wrapped
+	if err := fb.SaveIfSession(testIssuer, Session{RefreshToken: "r", SID: "s"}); err != ErrNotSignedIn { //nolint:errorlint // the sentinel itself, no keychain error in it
 		t.Errorf("SaveIfSession: %v", err)
 	}
 	if warn.Len() != 0 {
@@ -231,9 +234,139 @@ func TestFallbackStore_KeychainReplacesFile(t *testing.T) {
 	}
 
 	writeEntry(t, filepath.Dir(f.Path(testIssuer)), testIssuer, `{"v":3,"issuer":"`+testIssuer+`"}`)
-	if err := fb.Save(testIssuer, Session{RefreshToken: "rk3", SID: "keychain3"}); !errors.Is(err, ErrNewerLogin) ||
-		!strings.Contains(err.Error(), f.Path(testIssuer)) {
-		t.Errorf("Save over a newer file: %v", err)
+	err := fb.Save(testIssuer, Session{RefreshToken: "rk3", SID: "keychain3"})
+	if want := "the older sign-in in " + f.Path(testIssuer) + " cannot be removed: "; !errors.Is(err, ErrNewerLogin) ||
+		!strings.HasPrefix(err.Error(), want) {
+		t.Errorf("Save over a newer file: %v, want %q", err, want)
+	}
+	if got, _ := k.get(testIssuer); got.SID != "keychain2" || k.saves != 2 {
+		t.Errorf("keychain holds %v after %d saves: the login was written behind the file", got, k.saves)
+	}
+}
+
+// TestFallbackStore_FileNotRemovable: a file entry that cannot be removed
+// (its directory read-only) fails the login before the keychain is
+// written: no keychain entry stays hidden behind the file.
+func TestFallbackStore_FileNotRemovable(t *testing.T) {
+	unixOnly(t)
+	fb, k, f, warn := fallback(t)
+	old := Session{RefreshToken: "rf", SID: "file"}
+	if err := f.Save(testIssuer, old); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Dir(f.Path(testIssuer))
+	if err := os.Chmod(dir, 0o500); err != nil { //nolint:gosec // a test directory, made read-only and back
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) }) //nolint:gosec // a test directory, made read-only and back
+	err := fb.Save(testIssuer, Session{RefreshToken: "rk", SID: "keychain"})
+	if want := "the older sign-in in " + f.Path(testIssuer) + " cannot be removed: "; err == nil || !strings.HasPrefix(err.Error(), want) {
+		t.Errorf("Save: %v, want %q", err, want)
+	}
+	if _, ok := k.get(testIssuer); ok || k.saves != 0 || warn.Len() != 0 {
+		t.Errorf("keychain written (%v, %d saves), warned %q", ok, k.saves, warn.String())
+	}
+	if got, err := fb.Load(testIssuer); err != nil || got != old {
+		t.Errorf("Load = %v, %v", got, err)
+	}
+}
+
+// TestFallbackStore_KeychainRefusesOverFile: the file entry is removed
+// before the keychain is written; a keychain that then refuses (locked)
+// fails the login and puts the file entry back, so a failed login loses
+// no sign-in. With no keychain the new login replaces the file entry.
+func TestFallbackStore_KeychainRefusesOverFile(t *testing.T) {
+	fb, k, f, warn := fallback(t)
+	old := Session{RefreshToken: "rf", SID: "file"}
+	if err := f.Save(testIssuer, old); err != nil {
+		t.Fatal(err)
+	}
+	locked := errors.New("the keychain gave no answer in 3s (locked?)")
+	k.saveErr = locked
+	if err := fb.Save(testIssuer, Session{RefreshToken: "rk", SID: "keychain"}); err != locked { //nolint:errorlint // the keychain's own error, not wrapped
+		t.Errorf("Save: %v", err)
+	}
+	if got, err := f.Load(testIssuer); err != nil || got != old || warn.Len() != 0 {
+		t.Errorf("file holds %v, %v; warned %q", got, err, warn.String())
+	}
+	k.saveErr = noDBus
+	s := Session{RefreshToken: "rn", SID: "new"}
+	if err := fb.Save(testIssuer, s); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := f.Load(testIssuer); err != nil || got != s {
+		t.Errorf("file holds %v, %v", got, err)
+	}
+}
+
+// lockingKeychain is a keychain that refuses a login and, in that very
+// moment, leaves the sign-in directory read-only.
+type lockingKeychain struct {
+	Store
+	dir string
+	err error
+}
+
+func (l *lockingKeychain) Save(string, Session) error {
+	_ = os.Chmod(l.dir, 0o500) //nolint:gosec // a test directory, made read-only and back
+	return l.err
+}
+
+// TestFallbackStore_OldLoginNotPutBack: a keychain that refuses after the
+// file entry was removed, with a file that can then not be written, names
+// both: the keychain's refusal and the older sign-in lost.
+func TestFallbackStore_OldLoginNotPutBack(t *testing.T) {
+	unixOnly(t)
+	f := NewFileStoreIn(filepath.Join(t.TempDir(), "logins"))
+	if err := f.Save(testIssuer, Session{RefreshToken: "rf", SID: "file"}); err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Dir(f.Path(testIssuer))
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) }) //nolint:gosec // a test directory, made read-only and back
+	locked := errors.New("the keychain gave no answer in 3s (locked?)")
+	var warn bytes.Buffer
+	fb := NewFallbackStore(&lockingKeychain{Store: newKeyStore(), dir: dir, err: locked}, f, &warn)
+	err := fb.Save(testIssuer, Session{RefreshToken: "rk", SID: "keychain"})
+	if !errors.Is(err, locked) || !strings.Contains(err.Error(), ", and the older sign-in could not be put back: cannot write the sign-in file") {
+		t.Errorf("Save: %v", err)
+	}
+	if warn.Len() != 0 {
+		t.Errorf("warned %q", warn.String())
+	}
+}
+
+// logoutBeforeSave is a Store whose first refresh save finds the entry
+// removed: a logout exactly between a refresh and its save.
+type logoutBeforeSave struct {
+	Store
+	once sync.Once
+}
+
+func (l *logoutBeforeSave) SaveIfSession(issuer string, s Session) error {
+	l.once.Do(func() { _ = l.Delete(issuer) })
+	return l.Store.SaveIfSession(issuer, s)
+}
+
+// TestUserTokens_LogoutDuringRefreshNoKeychain is the logout race of
+// TestUserTokens_LogoutDuringRefresh on a machine with no keychain: the
+// file entry removed while a refresh ran is "not signed in", the same
+// answer, and is not written again.
+func TestUserTokens_LogoutDuringRefreshNoKeychain(t *testing.T) {
+	iss := testutil.NewIssuer(t)
+	fb, k, f, _ := fallback(t)
+	k.err = noDBus
+	rt, sid := iss.Local.NewSession()
+	if err := f.Save(iss.URL(), Session{RefreshToken: rt, SID: sid}); err != nil {
+		t.Fatal(err)
+	}
+	var tokenWarn bytes.Buffer
+	u := NewUserTokens(testRealm(iss), &logoutBeforeSave{Store: fb}, &syncWriter{w: &tokenWarn})
+	_, err := u.Token(context.Background())
+	if errclass.Of(err) != errclass.Auth || !strings.Contains(err.Error(), "not signed in to "+iss.URL()) {
+		t.Errorf("Token: %v", err)
+	}
+	if _, err := os.Stat(f.Path(iss.URL())); !errors.Is(err, os.ErrNotExist) || tokenWarn.Len() != 0 {
+		t.Errorf("file %v, warned %q: the logout was undone", err, tokenWarn.String())
 	}
 }
 
@@ -362,12 +495,13 @@ func errName(err error) string {
 // TestFallbackStore_RealKeyring is R10 through the real KeyringStore: a
 // keychain with no backend (go-keyring's unsupported platform; on Linux a
 // missing Secret Service, see TestNoKeychain) is ErrStoreUnavailable, so
-// the login goes to the file. The backend is injected: no global mock.
+// with no file Load is "not signed in" and the login goes to the file. The
+// backend is injected: no global mock.
 func TestFallbackStore_RealKeyring(t *testing.T) {
 	f := NewFileStoreIn(t.TempDir())
 	var warn bytes.Buffer
 	fb := NewFallbackStore(&KeyringStore{backend: &brokenKeyring{err: keyring.ErrUnsupportedPlatform}, timeout: time.Second}, f, &warn)
-	if _, err := fb.Load(testIssuer); !errors.Is(err, ErrStoreUnavailable) {
+	if _, err := fb.Load(testIssuer); err != ErrNotSignedIn { //nolint:errorlint // the sentinel itself, no keychain error in it
 		t.Errorf("Load with no keychain and no file: %v", err)
 	}
 	s := Session{RefreshToken: "r", SID: "s"}

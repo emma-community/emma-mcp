@@ -54,16 +54,22 @@ var (
 // for the platform. A locked keychain, a pending prompt or any other
 // refusal is not. The D-Bus and process errors count on a Secret Service
 // platform only: on macOS go-keyring runs /usr/bin/security, whose exit is
-// a real keychain answer.
+// a real keychain answer. With the Windows Credential Manager, a logon
+// session with no credential store (ERROR_NO_SUCH_LOGON_SESSION) is no
+// keychain too.
 func TestNoKeychain(t *testing.T) {
 	for _, tt := range []struct {
 		name          string
 		err           error
 		secretService bool // the answer on a Secret Service platform
-		elsewhere     bool // the answer on macOS, Windows and the rest
+		windows       bool // the answer with the Windows Credential Manager
+		elsewhere     bool // the answer on macOS and the rest
 	}{
-		{name: "unsupported platform", err: keyring.ErrUnsupportedPlatform, secretService: true, elsewhere: true},
-		{name: "entry too big", err: fmt.Errorf("set: %w", keyring.ErrSetDataTooBig), secretService: true, elsewhere: true},
+		{name: "unsupported platform", err: keyring.ErrUnsupportedPlatform, secretService: true, windows: true, elsewhere: true},
+		{name: "entry too big", err: fmt.Errorf("set: %w", keyring.ErrSetDataTooBig), secretService: true, windows: true, elsewhere: true},
+		{name: "no logon session", err: errNoLogonSession, windows: true},
+		{name: "no logon session, wrapped", err: fmt.Errorf("write: %w", syscall.Errno(1312)), windows: true},
+		{name: "credential access denied", err: syscall.Errno(5)},
 		{name: "no Secret Service", err: serviceUnknown, secretService: true},
 		{name: "no Secret Service, wrapped", err: fmt.Errorf("open: %w", serviceUnknown), secretService: true},
 		{name: "no Secret Service, pointer", err: dbus.NewError(serviceUnknown.Name, serviceUnknown.Body), secretService: true},
@@ -83,13 +89,16 @@ func TestNoKeychain(t *testing.T) {
 		{name: "security exit", err: errors.New("exit status 51")},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := noKeychainOn(tt.err, true); got != tt.secretService {
+			if got := noKeychainOn(tt.err, secretServiceKeychain); got != tt.secretService {
 				t.Errorf("on a Secret Service platform: %v, want %v", got, tt.secretService)
 			}
-			if got := noKeychainOn(tt.err, false); got != tt.elsewhere {
+			if got := noKeychainOn(tt.err, credentialManager); got != tt.windows {
+				t.Errorf("with the Windows Credential Manager: %v, want %v", got, tt.windows)
+			}
+			if got := noKeychainOn(tt.err, otherKeychain); got != tt.elsewhere {
 				t.Errorf("elsewhere: %v, want %v", got, tt.elsewhere)
 			}
-			if noKeychain(tt.err) != noKeychainOn(tt.err, secretService) {
+			if noKeychain(tt.err) != noKeychainOn(tt.err, thisKeychain) {
 				t.Error("noKeychain does not follow the platform")
 			}
 		})
@@ -101,9 +110,12 @@ func TestNoKeychain(t *testing.T) {
 // which is not; a missing entry is ErrNotSignedIn. The messages are the
 // ones of before.
 func TestKeyringStore_Unavailable(t *testing.T) {
-	missing := keyring.ErrUnsupportedPlatform
-	if secretService {
+	var missing error = keyring.ErrUnsupportedPlatform
+	switch thisKeychain {
+	case secretServiceKeychain:
 		missing = serviceUnknown
+	case credentialManager:
+		missing = errNoLogonSession
 	}
 	s := Session{RefreshToken: "r", SID: "s"}
 	load := func(k *KeyringStore) error { _, err := k.Load(testIssuer); return err }
@@ -173,7 +185,8 @@ func TestFallbackStore_LockedKeychain(t *testing.T) {
 
 // TestFileStore_ReadError: a sign-in file that cannot be read (here a
 // directory in its place, on every OS and as root too) is a FileReadError
-// that names the file, not "not signed in" or "unreadable".
+// that names the file and says to remove it by hand, not "not signed in"
+// or "unreadable".
 func TestFileStore_ReadError(t *testing.T) {
 	dir := t.TempDir()
 	f := NewFileStoreIn(dir)
@@ -184,6 +197,7 @@ func TestFileStore_ReadError(t *testing.T) {
 	var rerr *FileReadError
 	if !errors.As(err, &rerr) || rerr.Path != f.Path(testIssuer) || rerr.Err == nil ||
 		!strings.HasPrefix(err.Error(), "cannot read the stored sign-in ("+f.Path(testIssuer)+"): ") ||
+		!strings.HasSuffix(err.Error(), "; remove "+f.Path(testIssuer)+" by hand") ||
 		!errors.Is(err, rerr.Err) || errors.Is(err, ErrNotSignedIn) || errors.Is(err, ErrUnreadable) {
 		t.Errorf("Load: %v", err)
 	}

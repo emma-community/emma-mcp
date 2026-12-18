@@ -154,12 +154,9 @@ func (a *App) login(ctx context.Context, tg target, open func(string) error) err
 		return err
 	}
 	store := a.store()
-	// A store that is not available now still may take the new sign-in
-	// (a fallback); only Save tells that nothing can keep it.
 	old, err := store.Load(c.Issuer)
 	switch {
-	case err == nil, errors.Is(err, auth.ErrNotSignedIn), errors.Is(err, auth.ErrUnreadable),
-		errors.Is(err, auth.ErrStoreUnavailable):
+	case err == nil, errors.Is(err, auth.ErrNotSignedIn), errors.Is(err, auth.ErrUnreadable):
 	case errors.Is(err, auth.ErrNewerLogin):
 		return err
 	case errors.As(err, new(*auth.FileReadError)):
@@ -207,11 +204,10 @@ func (a *App) logout(ctx context.Context, tg target) error {
 		return nil
 	case err == nil:
 		a.revoke(ctx, oauth.Realm{Contour: c, HTTP: a.HTTPClient}, s.RefreshToken, "the sign-in")
-	case !errors.Is(err, auth.ErrUnreadable) && !errors.Is(err, auth.ErrStoreUnavailable):
+	case !errors.Is(err, auth.ErrUnreadable):
 		return err
 	}
-	// Unreadable or unavailable: nothing to revoke, but another store may
-	// still hold an entry to remove.
+	// Unreadable: nothing to revoke, but the entry is still removed.
 	err = store.Delete(c.Issuer)
 	switch {
 	case errors.Is(err, auth.ErrNotSignedIn):

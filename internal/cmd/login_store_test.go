@@ -5,7 +5,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -14,6 +13,7 @@ import (
 	"time"
 
 	"github.com/emma-community/emma-mcp/internal/auth"
+	"github.com/emma-community/emma-mcp/internal/server"
 	"github.com/emma-community/emma-mcp/internal/testutil"
 )
 
@@ -123,56 +123,20 @@ func TestLogin_NoKeychain(t *testing.T) {
 	}
 }
 
-// TestLogin_StoreUnavailable: a store that is not available on the first
-// Load holds no sign-in to revoke; only the Save decides that nothing can
-// keep the sign-in (R15). logout then has nothing to revoke but still
-// removes what it can.
-func TestLogin_StoreUnavailable(t *testing.T) {
-	down := fmt.Errorf("%w (no D-Bus)", auth.ErrStoreUnavailable)
-	t.Run("login stored", func(t *testing.T) {
-		s := newStand(t)
-		s.store.loadErr = down
-		if code := s.login(&browser{}, "--contour", "test"); code != 0 {
-			t.Fatalf("exit %d: %s", code, s.stderr.String())
-		}
-		if _, ok := s.store.get(s.test.Issuer); !ok || s.iss.Local.Revokes.Load() != 0 {
-			t.Errorf("stored %v, revokes %d", ok, s.iss.Local.Revokes.Load())
-		}
-	})
-	t.Run("login nowhere to store", func(t *testing.T) {
-		s := newStand(t)
-		s.store.loadErr = down
-		s.store.saveErr = down
-		if code := s.login(&browser{}, "--contour", "test"); code != 1 {
-			t.Fatalf("exit %d", code)
-		}
-		if !strings.Contains(s.stderr.String(), "could not store the sign-in: "+down.Error()) || s.iss.Local.Revokes.Load() != 1 {
-			t.Errorf("stderr %q, revokes %d", s.stderr.String(), s.iss.Local.Revokes.Load())
-		}
-	})
-	for _, tt := range []struct {
-		name, stdout string
-		signedIn     bool
-	}{
-		{name: "logout nothing stored", stdout: "Not signed in to ISS\n"},
-		{name: "logout entry removed", stdout: "Signed out of ISS\n", signedIn: true},
-	} {
-		t.Run(tt.name, func(t *testing.T) {
-			s := newStand(t)
-			if tt.signedIn {
-				s.signIn()
-			}
-			s.store.loadErr = down
-			if code := s.app().Run(t.Context(), []string{"logout", "--contour", "test"}); code != 0 {
-				t.Fatalf("exit %d: %s", code, s.stderr.String())
-			}
-			if want := strings.ReplaceAll(tt.stdout, "ISS", s.test.Issuer); s.stdout.String() != want || s.stderr.String() != "" {
-				t.Errorf("stdout %q, stderr %q", s.stdout.String(), s.stderr.String())
-			}
-			if _, ok := s.store.get(s.test.Issuer); ok || s.iss.Local.Revokes.Load() != 0 {
-				t.Errorf("stored %v, revokes %d", ok, s.iss.Local.Revokes.Load())
-			}
-		})
+// TestStdio_NoKeychainNoFile: stdio on a machine with no keychain and
+// no sign-in file is signed out, with the usual note and no keychain
+// error.
+func TestStdio_NoKeychainNoFile(t *testing.T) {
+	s := newStand(t)
+	s.config(bareContext)
+	a, _ := s.defaultStore()
+	s.store.loadErr = keychainErr("the keychain refused: The name org.freedesktop.secrets was not provided by any .service files")
+	if _, err := a.stdioServer(t.Context(), stdioInputs{}, server.Options{}); err != nil {
+		t.Fatal(err)
+	}
+	if note := s.stderr.String(); !strings.Contains(note, "not signed in to "+s.test.Issuer) ||
+		strings.Count(note, "\n") != 1 || strings.Contains(note, "keychain") {
+		t.Errorf("stderr %q, want the one signed-out note", note)
 	}
 }
 
@@ -261,7 +225,8 @@ func TestLogin_FileUnreadable(t *testing.T) {
 		if code := a.Run(t.Context(), []string{cmd, "--contour", "test"}); code != 1 {
 			t.Fatalf("%s: exit %d", cmd, code)
 		}
-		if got := s.stderr.String()[before:]; !strings.Contains(got, want) || strings.Contains(got, "keychain") {
+		if got := s.stderr.String()[before:]; !strings.Contains(got, want) || !strings.Contains(got, "; remove "+path+" by hand") ||
+			strings.Contains(got, "keychain") {
 			t.Errorf("%s: stderr %q, want %q", cmd, got, want)
 		}
 	}

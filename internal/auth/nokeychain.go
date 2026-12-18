@@ -5,6 +5,7 @@ import (
 	"net"
 	"os/exec"
 	"strings"
+	"syscall"
 
 	"github.com/godbus/dbus/v5"
 	"github.com/zalando/go-keyring"
@@ -13,16 +14,41 @@ import (
 // noKeychain tells whether err, an error of the system keychain, means
 // that there is no keychain to use on this machine, so a login may go to
 // the file: go-keyring has no backend here, or the entry is too big for
-// it. A locked keychain, a pending prompt and any other refusal are not.
-func noKeychain(err error) bool { return noKeychainOn(err, secretService) }
+// it; on Windows, a logon session with no credential store. A locked
+// keychain, a pending prompt and any other refusal are not.
+func noKeychain(err error) bool { return noKeychainOn(err, thisKeychain) }
 
-// noKeychainOn is noKeychain on a platform where go-keyring uses the
-// Secret Service over D-Bus (secretService) or not.
-func noKeychainOn(err error, secretService bool) bool {
-	if errors.Is(err, keyring.ErrUnsupportedPlatform) || errors.Is(err, keyring.ErrSetDataTooBig) {
+// keychainBackend is what go-keyring keeps its entries in on a platform;
+// it decides which of its errors mean there is no keychain.
+type keychainBackend int
+
+const (
+	// otherKeychain: the macOS Keychain, through /usr/bin/security, whose
+	// every answer is a real keychain's; or no backend at all.
+	otherKeychain keychainBackend = iota
+	// secretServiceKeychain: the Secret Service over D-Bus (Linux, the
+	// BSDs).
+	secretServiceKeychain
+	// credentialManager: the Windows Credential Manager.
+	credentialManager
+)
+
+// errNoLogonSession is ERROR_NO_SUCH_LOGON_SESSION (1312) of the Windows
+// Credential Manager: the process runs in a logon session that has no
+// credential store (a service, a network logon such as SSH).
+const errNoLogonSession = syscall.Errno(1312)
+
+// noKeychainOn is noKeychain on a platform whose keychain is backend.
+func noKeychainOn(err error, backend keychainBackend) bool {
+	switch {
+	case errors.Is(err, keyring.ErrUnsupportedPlatform), errors.Is(err, keyring.ErrSetDataTooBig):
 		return true
+	case backend == secretServiceKeychain:
+		return secretServiceMissing(err)
+	case backend == credentialManager:
+		return errors.Is(err, errNoLogonSession)
 	}
-	return secretService && secretServiceMissing(err)
+	return false
 }
 
 // The D-Bus errors of a bus with no Secret Service on it: nothing owns or

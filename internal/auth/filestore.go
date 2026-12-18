@@ -56,14 +56,14 @@ func (f *FileStore) Path(issuer string) string {
 
 // FileReadError is a sign-in file that is there but cannot be read (its
 // mode, a directory in its place, an I/O error): not [ErrNotSignedIn] or
-// [ErrUnreadable].
+// [ErrUnreadable]. Its message says to remove the file by hand.
 type FileReadError struct {
 	Path string
 	Err  error
 }
 
 func (e *FileReadError) Error() string {
-	return "cannot read the stored sign-in (" + e.Path + "): " + e.Err.Error()
+	return "cannot read the stored sign-in (" + e.Path + "): " + e.Err.Error() + "; remove " + e.Path + " by hand"
 }
 
 func (e *FileReadError) Unwrap() error { return e.Err }
@@ -140,13 +140,28 @@ func (f *FileStore) read(issuer string) (Session, error) {
 	return s, nil
 }
 
-// write stores s as the file of issuer: a 0600 temporary file in the same
-// directory, synced, then renamed over the file.
+// closeDir takes the rights of the group and others off dir: a directory
+// that was there already may be open to them. The user's own are kept.
+func closeDir(dir string) error {
+	info, err := os.Stat(dir)
+	if err != nil || info.Mode().Perm()&0o077 == 0 {
+		return err
+	}
+	return os.Chmod(dir, info.Mode().Perm()&0o700)
+}
+
+// write stores s as the file of issuer, in its directory closed to others:
+// a 0600 temporary file in the same directory, synced, then renamed over
+// the file.
 func (f *FileStore) write(issuer string, s Session) error {
 	if f.dirErr != nil {
 		return f.dirErr
 	}
-	if err := os.MkdirAll(f.dir, 0o700); err != nil {
+	err := os.MkdirAll(f.dir, 0o700)
+	if err == nil {
+		err = closeDir(f.dir)
+	}
+	if err != nil {
 		return fmt.Errorf("cannot create the sign-in directory: %w", err)
 	}
 	// Strings and an int: Marshal never fails. The refresh token is what

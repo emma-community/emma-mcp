@@ -39,7 +39,8 @@ var (
 	ErrOtherLogin = errors.New("the stored login is another sign-in")
 	// ErrStoreUnavailable: there is no system keychain to use on this
 	// machine: no backend (no D-Bus session or no Secret Service on Linux,
-	// an OS go-keyring does not support) or an entry too big for it. A
+	// a Windows logon session with no credential store, an OS go-keyring
+	// does not support) or an entry too big for it. A
 	// locked keychain, one that does not answer and any other refusal are
 	// not.
 	ErrStoreUnavailable = errors.New("the system keychain is not available")

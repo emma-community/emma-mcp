@@ -11,13 +11,17 @@ import (
 // keychain, and a [FileStore] where there is no keychain, like gh and
 // gcloud. One rule routes a session: when the file holds an entry for the
 // issuer (any answer but [ErrNotSignedIn]), Load and SaveIfSession use the
-// file, else the keychain, whose errors stay its own. A login (Save) goes
-// to the keychain and removes the file entry; only a keychain that is not
-// available ([ErrStoreUnavailable]) sends it to the file, with one warning.
-// So a file entry is always the newer login. A login that goes to the file
-// revokes no older keychain sign-in: a machine with no keychain has none,
-// and one left by an entry too big for the keychain is not used while the
-// file holds the login.
+// file, else the keychain, whose errors stay its own, but for no keychain
+// at all ([ErrStoreUnavailable]): with no file entry either, nothing is
+// stored, [ErrNotSignedIn]. A login (Save) removes the file entry, then
+// goes to the keychain; only a keychain that is not available sends it to
+// the file, with one warning. So a file entry is always the newer login.
+// A login that goes to the file revokes no older keychain sign-in: a
+// machine with no keychain has none, and one left by an entry too big for
+// the keychain is not used while the file holds the login. A logout where
+// the keychain is not available (an SSH session with no D-Bus on a desktop
+// that has a keychain) removes the file entry only; a keychain sign-in
+// stays until a logout where the keychain answers.
 type FallbackStore struct {
 	keyring Store
 	file    *FileStore
@@ -38,30 +42,51 @@ func (f *FallbackStore) Load(issuer string) (Session, error) {
 	if !errors.Is(err, ErrNotSignedIn) {
 		return s, err
 	}
-	return f.keyring.Load(issuer)
+	s, err = f.keyring.Load(issuer)
+	return s, nothingWithoutKeychain(err)
 }
 
 // SaveIfSession saves a refresh where its session was loaded from: the
 // file when it holds an entry, else the keychain. A keychain that fails
-// here is its error; the refresh never falls through to the file.
+// here is its error; the refresh never falls through to the file. With
+// neither (a logout ran) it is [ErrNotSignedIn].
 func (f *FallbackStore) SaveIfSession(issuer string, s Session) error {
 	if err := f.file.SaveIfSession(issuer, s); !errors.Is(err, ErrNotSignedIn) {
 		return err
 	}
-	return f.keyring.SaveIfSession(issuer, s)
+	return nothingWithoutKeychain(f.keyring.SaveIfSession(issuer, s))
 }
 
-// Save stores a login in the keychain and removes the older one of the
-// file; with no keychain it writes the file and warns, once per store.
+// nothingWithoutKeychain is err, the keychain's answer when the file holds
+// no entry, with no keychain at all read as no entry there either.
+func nothingWithoutKeychain(err error) error {
+	if errors.Is(err, ErrStoreUnavailable) {
+		return ErrNotSignedIn
+	}
+	return err
+}
+
+// Save stores a login in the keychain, removing the older one of the file
+// first: a file entry it cannot remove fails the login with nothing
+// written. A keychain that refuses puts that file entry back. With no
+// keychain it writes the file and warns, once per store.
 func (f *FallbackStore) Save(issuer string, s Session) error {
+	old, oldErr := f.file.Load(issuer)
+	if !errors.Is(oldErr, ErrNotSignedIn) {
+		if err := f.file.Delete(issuer); err != nil {
+			return fmt.Errorf("the older sign-in in %s cannot be removed: %w", f.file.Path(issuer), err)
+		}
+	}
 	kerr := f.keyring.Save(issuer, s)
 	switch {
 	case kerr == nil:
-		if err := f.file.Delete(issuer); err != nil && !errors.Is(err, ErrNotSignedIn) {
-			return fmt.Errorf("stored in the system keychain, but the older sign-in in %s is still used: %w", f.file.Path(issuer), err)
-		}
 		return nil
 	case !errors.Is(kerr, ErrStoreUnavailable):
+		if oldErr == nil {
+			if err := f.file.Save(issuer, old); err != nil {
+				return fmt.Errorf("%w, and the older sign-in could not be put back: %w", kerr, err)
+			}
+		}
 		return kerr
 	}
 	if err := f.file.Save(issuer, s); err != nil {
