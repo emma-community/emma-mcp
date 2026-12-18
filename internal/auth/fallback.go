@@ -14,9 +14,10 @@ import (
 // file, else the keychain, whose errors stay its own, but for no keychain
 // at all ([ErrStoreUnavailable]): with no file entry either, nothing is
 // stored, [ErrNotSignedIn]. A login (Save) goes to the keychain, then
-// removes the file entry, and fails when it cannot; only a keychain that is
-// not available sends it to the file, with one warning. So a file entry is
-// always the newer login of a login that succeeded.
+// removes the file entry, and fails when it cannot, taking the new one out
+// of the keychain again; only a keychain that is not available sends it to
+// the file, with one warning. So a file entry is always the newer login of
+// a login that succeeded.
 // Both stores can hold a session at once (a login with no D-Bus on a
 // desktop that has a keychain), and only the file's is used while it is
 // there. [FallbackStore.Sessions] lists every readable one, so that a
@@ -70,7 +71,9 @@ func nothingWithoutKeychain(err error) error {
 
 // Save stores a login in the keychain, then removes the older one of the
 // file, which Load would read first: a file entry it cannot remove fails
-// the login, with the new one left in the keychain behind it. A keychain
+// the login, and the new one is removed from the keychain again, so the
+// file's stays the one in use and nothing is left behind it; a keychain
+// that cannot remove it either is named in the error too. A keychain
 // that refuses fails the login with the file untouched. With no keychain
 // it writes the file, which replaces the older entry only once the new one
 // is complete (a rename), so a failed write keeps it; and warns, once per
@@ -79,10 +82,7 @@ func (f *FallbackStore) Save(issuer string, s Session) error {
 	kerr := f.keyring.Save(issuer, s)
 	switch {
 	case kerr == nil:
-		if err := f.file.Delete(issuer); err != nil && !errors.Is(err, ErrNotSignedIn) {
-			return fmt.Errorf("the new sign-in is in the keychain but the older one in %s cannot be removed: %w", f.file.Path(issuer), err)
-		}
-		return nil
+		return f.dropFileLogin(issuer)
 	case !errors.Is(kerr, ErrStoreUnavailable):
 		return kerr
 	}
@@ -94,6 +94,21 @@ func (f *FallbackStore) Save(issuer string, s Session) error {
 			kerr, f.file.Path(issuer))
 	})
 	return nil
+}
+
+// dropFileLogin removes the file entry of issuer once a login is in the
+// keychain. When the entry stays, the login is taken out of the keychain
+// again: the error says whether that worked.
+func (f *FallbackStore) dropFileLogin(issuer string) error {
+	ferr := f.file.Delete(issuer)
+	if ferr == nil || errors.Is(ferr, ErrNotSignedIn) {
+		return nil
+	}
+	path := f.file.Path(issuer)
+	if kerr := f.keyring.Delete(issuer); kerr != nil && !errors.Is(kerr, ErrNotSignedIn) {
+		return fmt.Errorf("the older sign-in in %s cannot be removed (%w), and the new one cannot be taken out of the keychain: %w", path, ferr, kerr)
+	}
+	return fmt.Errorf("the older sign-in in %s cannot be removed (%w); the new one was not kept", path, ferr)
 }
 
 // Sessions returns the session of the file and the one of the keychain, each

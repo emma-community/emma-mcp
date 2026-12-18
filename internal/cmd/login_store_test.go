@@ -209,6 +209,43 @@ func TestLogin_LockedKeychain(t *testing.T) {
 	}
 }
 
+// TestLogin_FileNotRemovable: a login whose keychain save works but whose
+// older file sign-in cannot be removed fails, says that the new sign-in
+// was not kept, takes it out of the keychain again and revokes it; the
+// file sign-in stays the one in use, not revoked.
+func TestLogin_FileNotRemovable(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("file modes need a unix user other than root")
+	}
+	s := newStand(t)
+	a, path := s.defaultStore()
+	dir := filepath.Dir(path)
+	rt, sid := s.iss.Local.NewSession()
+	if err := auth.NewFileStoreIn(dir).Save(s.test.Issuer, auth.Session{RefreshToken: rt, SID: sid}); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(dir, 0o500); err != nil { //nolint:gosec // a test directory, made read-only and back
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) }) //nolint:gosec // a test directory, made read-only and back
+	b := &browser{}
+	a.Open = b.open
+	a.LoginTimeout = 10 * time.Second
+	if code := a.Run(t.Context(), []string{"login", "--contour", "test"}); code != 1 {
+		t.Fatalf("exit %d: %s", code, s.stdout.String())
+	}
+	if want := "could not store the sign-in: the older sign-in in " + path + " cannot be removed ("; !strings.Contains(s.stderr.String(), want) ||
+		!strings.Contains(s.stderr.String(), "); the new one was not kept") || s.iss.Local.Revokes.Load() != 1 {
+		t.Errorf("stderr %q, revokes %d", s.stderr.String(), s.iss.Local.Revokes.Load())
+	}
+	if got, ok := s.store.get(s.test.Issuer); ok {
+		t.Errorf("the keychain keeps %v, revoked", got)
+	}
+	if !s.iss.Local.Alive(sid) || !a.signedIn(s.test) {
+		t.Errorf("the file sign-in is not the one in use: alive %v", s.iss.Local.Alive(sid))
+	}
+}
+
 // TestLogin_FileUnreadable: a sign-in file that cannot be read is named as
 // such, not as a keychain problem; login and logout stop on it.
 func TestLogin_FileUnreadable(t *testing.T) {

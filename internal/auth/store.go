@@ -157,7 +157,11 @@ func (k *KeyringStore) Save(issuer string, s Session) error {
 
 // SaveIfSession writes s as the session of issuer when the entry holds the
 // same session (sid). The keychain has no compare-and-set: a write by
-// another process between the read and the write here is not seen.
+// another process between the read and the write here is not seen. A
+// write that fails after the entry was read is never
+// [ErrStoreUnavailable]: the keychain answered, so its refusal (an entry
+// too big, a D-Bus session gone since the read) is a failure of its own,
+// with the same message, not "no keychain, so no entry".
 func (k *KeyringStore) SaveIfSession(issuer string, s Session) error {
 	stored, err := k.read(issuer)
 	if err != nil {
@@ -166,7 +170,12 @@ func (k *KeyringStore) SaveIfSession(issuer string, s Session) error {
 	if stored.SID != s.SID {
 		return ErrOtherLogin
 	}
-	return k.write(issuer, s)
+	err = k.write(issuer, s)
+	var none *noKeychainError
+	if errors.As(err, &none) {
+		return fmt.Errorf("the keychain refused: %w", none.cause)
+	}
+	return err
 }
 
 // Sessions is the one session of issuer the keychain holds, if readable.

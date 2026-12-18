@@ -273,11 +273,24 @@ func (l *lockingKeychain) Save(issuer string, s Session) error {
 	return err
 }
 
+// goneKeychain is a keychain whose Delete finds the entry removed by
+// another process: it removes it, then answers ErrNotSignedIn.
+type goneKeychain struct {
+	Store
+}
+
+func (g *goneKeychain) Delete(issuer string) error {
+	_ = g.Store.Delete(issuer)
+	return ErrNotSignedIn
+}
+
 // TestFallbackStore_Save: a login goes to the keychain, then removes the
 // file's older one, which Load reads first, with no warning. A keychain
 // that refuses, or a file entry that can then be neither removed nor
 // written, fails the login, and Load still returns the sign-in stored
-// before. With no keychain the login replaces the file entry and warns.
+// before; a file entry that stays takes the new login out of the keychain
+// again, and the error says so, or that the keychain kept it. With no
+// keychain the login replaces the file entry and warns.
 func TestFallbackStore_Save(t *testing.T) {
 	old, s := Session{RefreshToken: "rf", SID: "file"}, Session{RefreshToken: "rk", SID: "new"}
 	locked := errors.New("the keychain gave no answer in 3s (locked?)")
@@ -290,9 +303,12 @@ func TestFallbackStore_Save(t *testing.T) {
 		name         string
 		file         string
 		keySaveErr   error // the keychain's answer to the login
+		keyDeleteErr error // the keychain's answer to taking the login out again
+		keyGone      bool  // the keychain entry is gone before that (another logout)
 		readOnly     bool  // the sign-in directory is read-only from the keychain's answer on
 		wantErr      error
 		wantMsg      string // the start of the error, {path} the file
+		wantEnd      string // the end of the error
 		wantLoad     Session
 		wantLoadErr  error
 		wantKey      bool // the keychain holds the login
@@ -303,13 +319,24 @@ func TestFallbackStore_Save(t *testing.T) {
 		{name: "keychain over the file entry", file: fileOld, wantLoad: s, wantKey: true, wantFileGone: true},
 		{
 			name: "keychain, file entry not removable", file: fileOld, readOnly: true,
-			wantMsg:  "the new sign-in is in the keychain but the older one in {path} cannot be removed: cannot remove the sign-in file: ",
+			wantMsg: "the older sign-in in {path} cannot be removed (cannot remove the sign-in file: ", wantEnd: "); the new one was not kept",
+			wantLoad: old,
+		},
+		{
+			name: "keychain, file entry not removable, nor the keychain's", file: fileOld, readOnly: true, keyDeleteErr: locked, wantErr: locked,
+			wantMsg:  "the older sign-in in {path} cannot be removed (cannot remove the sign-in file: ",
+			wantEnd:  "), and the new one cannot be taken out of the keychain: " + locked.Error(),
 			wantLoad: old, wantKey: true,
 		},
 		{
 			name: "keychain, newer file entry", file: fileNewer, wantErr: ErrNewerLogin,
-			wantMsg:     "the new sign-in is in the keychain but the older one in {path} cannot be removed: ",
-			wantLoadErr: ErrNewerLogin, wantKey: true,
+			wantMsg:     "the older sign-in in {path} cannot be removed (stored login is from a newer emma-mcp); the new one was not kept",
+			wantLoadErr: ErrNewerLogin,
+		},
+		{
+			name: "keychain, newer file entry, keychain entry gone meanwhile", file: fileNewer, keyGone: true, wantErr: ErrNewerLogin,
+			wantMsg:     "the older sign-in in {path} cannot be removed (stored login is from a newer emma-mcp); the new one was not kept",
+			wantLoadErr: ErrNewerLogin,
 		},
 		{name: "keychain refuses", file: fileOld, keySaveErr: locked, wantErr: locked, wantMsg: locked.Error(), wantLoad: old},
 		{name: "no keychain over the file entry", file: fileOld, keySaveErr: noDBus, wantLoad: s, wantWarn: true},
@@ -327,7 +354,7 @@ func TestFallbackStore_Save(t *testing.T) {
 				unixOnly(t)
 			}
 			k := newKeyStore()
-			k.saveErr = tc.keySaveErr
+			k.saveErr, k.deleteErr = tc.keySaveErr, tc.keyDeleteErr
 			f := NewFileStoreIn(filepath.Join(t.TempDir(), "logins"))
 			path, dir := f.Path(testIssuer), filepath.Dir(f.Path(testIssuer))
 			if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -342,6 +369,9 @@ func TestFallbackStore_Save(t *testing.T) {
 				writeEntry(t, dir, testIssuer, `{"v":3,"issuer":"`+testIssuer+`"}`)
 			}
 			var keychain Store = k
+			if tc.keyGone {
+				keychain = &goneKeychain{Store: k}
+			}
 			if tc.readOnly {
 				keychain = &lockingKeychain{Store: k, dir: dir}
 				t.Cleanup(func() { _ = os.Chmod(dir, 0o700) }) //nolint:gosec // a test directory, made read-only and back
@@ -356,8 +386,9 @@ func TestFallbackStore_Save(t *testing.T) {
 				if err != nil {
 					t.Errorf("Save = %v", err)
 				}
-			case err == nil || (tc.wantErr != nil && !errors.Is(err, tc.wantErr)) || !strings.HasPrefix(err.Error(), wantMsg):
-				t.Errorf("Save = %v, want %v, %q…", err, tc.wantErr, wantMsg)
+			case err == nil || (tc.wantErr != nil && !errors.Is(err, tc.wantErr)) || !strings.HasPrefix(err.Error(), wantMsg) ||
+				!strings.HasSuffix(err.Error(), tc.wantEnd):
+				t.Errorf("Save = %v, want %v, %q…%q", err, tc.wantErr, wantMsg, tc.wantEnd)
 			}
 			if got, err := fb.Load(testIssuer); got != tc.wantLoad || !errors.Is(err, tc.wantLoadErr) {
 				t.Errorf("Load = %v, %v, want %v, %v", got, err, tc.wantLoad, tc.wantLoadErr)
@@ -642,5 +673,107 @@ func TestUserTokens_KeychainStallsOnSave(t *testing.T) {
 	}
 	if _, err := os.Stat(f.Path(iss.URL())); !errors.Is(err, os.ErrNotExist) || storeWarn.Len() != 0 {
 		t.Errorf("file %v, store warning %q", err, storeWarn.String())
+	}
+}
+
+// heldKeyring is a keychain backend holding one entry, raw, that it reads
+// with getErr and writes with setErr: a keychain that can answer a read
+// and then refuse the write.
+type heldKeyring struct {
+	raw            string
+	getErr, setErr error
+}
+
+func (h *heldKeyring) Get(string, string) (string, error) { return h.raw, h.getErr }
+
+func (h *heldKeyring) Set(_, _, raw string) error {
+	if h.setErr != nil {
+		return h.setErr
+	}
+	h.raw = raw
+	return nil
+}
+
+func (h *heldKeyring) Delete(string, string) error { return h.getErr }
+
+// TestFallbackStore_RefreshKeychainWrite is the refresh save of a
+// keychain session whose write fails after the entry was read: a refusal
+// that would mean "no keychain" on a read (an entry too big, a backend
+// gone) is the keychain's error then, never ErrStoreUnavailable or
+// ErrNotSignedIn, so the refresh keeps its token. Only a keychain that
+// cannot be read at all, with no file entry, is ErrNotSignedIn; a file
+// entry takes the save, whatever the keychain.
+func TestFallbackStore_RefreshKeychainWrite(t *testing.T) {
+	stored := Session{RefreshToken: "r1", SID: "s1"}
+	raw := `{"v":2,"sid":"s1","refresh_token":"r1"}`
+	readOnly := errors.New("read-only")
+	for _, tc := range []struct {
+		name           string
+		fileEntry      bool
+		getErr, setErr error
+		want           error // errors.Is
+		wantMsg        string
+		wantFile       Session
+	}{
+		{name: "write too big", setErr: keyring.ErrSetDataTooBig, want: keyring.ErrSetDataTooBig,
+			wantMsg: "the keychain refused: " + keyring.ErrSetDataTooBig.Error()},
+		{name: "backend gone since the read", setErr: keyring.ErrUnsupportedPlatform, want: keyring.ErrUnsupportedPlatform,
+			wantMsg: "the keychain refused: " + keyring.ErrUnsupportedPlatform.Error()},
+		{name: "write refused", setErr: readOnly, want: readOnly, wantMsg: "the keychain refused: read-only"},
+		{name: "no keychain to read", getErr: keyring.ErrUnsupportedPlatform, setErr: keyring.ErrUnsupportedPlatform,
+			want: ErrNotSignedIn, wantMsg: ErrNotSignedIn.Error()},
+		{name: "file entry", fileEntry: true, setErr: keyring.ErrSetDataTooBig, wantFile: Session{RefreshToken: "r2", SID: "s1"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := &heldKeyring{raw: raw, getErr: tc.getErr, setErr: tc.setErr}
+			f := NewFileStoreIn(filepath.Join(t.TempDir(), "logins"))
+			if tc.fileEntry {
+				if err := f.Save(testIssuer, stored); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var warn bytes.Buffer
+			fb := NewFallbackStore(&KeyringStore{backend: h, timeout: time.Second}, f, &warn)
+			err := fb.SaveIfSession(testIssuer, Session{RefreshToken: "r2", SID: "s1"})
+			switch {
+			case tc.want == nil:
+				if err != nil {
+					t.Errorf("SaveIfSession = %v", err)
+				}
+			case !errors.Is(err, tc.want) || err.Error() != tc.wantMsg:
+				t.Errorf("SaveIfSession = %v, want %v, %q", err, tc.want, tc.wantMsg)
+			case !errors.Is(tc.want, ErrNotSignedIn) && (errors.Is(err, ErrNotSignedIn) || errors.Is(err, ErrStoreUnavailable) || errors.Is(err, ErrOtherLogin)):
+				t.Errorf("SaveIfSession = %v: read as no entry", err)
+			}
+			if h.raw != raw {
+				t.Errorf("the keychain entry changed: %q", h.raw)
+			}
+			if got, _ := f.Load(testIssuer); got != tc.wantFile {
+				t.Errorf("file holds %v, want %v", got, tc.wantFile)
+			}
+			if warn.Len() != 0 {
+				t.Errorf("warned %q", warn.String())
+			}
+		})
+	}
+}
+
+// TestUserTokens_KeychainWriteRefused: a renewal of a keychain login whose
+// save is refused as too big serves its token and notes the save, as for
+// any keychain that fails to save; the stored entry is kept.
+func TestUserTokens_KeychainWriteRefused(t *testing.T) {
+	iss := testutil.NewIssuer(t)
+	rt, sid := iss.Local.NewSession()
+	raw := `{"v":2,"sid":"` + sid + `","refresh_token":"` + rt + `"}`
+	h := &heldKeyring{raw: raw, setErr: keyring.ErrSetDataTooBig}
+	var fileWarn, warn bytes.Buffer
+	fb := NewFallbackStore(&KeyringStore{backend: h, timeout: time.Second}, NewFileStoreIn(filepath.Join(t.TempDir(), "logins")), &fileWarn)
+	u := NewUserTokens(testRealm(iss), fb, &syncWriter{w: &warn})
+	tok, err := u.Token(context.Background())
+	if want := "emma-mcp: refreshed the login but could not save it: the keychain refused: " + keyring.ErrSetDataTooBig.Error() + "\n"; err != nil || tok == "" || warn.String() != want {
+		t.Errorf("Token: %v, warned %q, want %q", err, warn.String(), want)
+	}
+	if h.raw != raw || fileWarn.Len() != 0 {
+		t.Errorf("the keychain entry changed (%v) or the file was warned of: %q", h.raw != raw, fileWarn.String())
 	}
 }
