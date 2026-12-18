@@ -40,15 +40,18 @@ func TestLogin(t *testing.T) {
 		t.Errorf("browser page %q, code %v", b.page, code != "")
 	}
 	text := out.String()
-	for _, want := range []string{"open this URL in a browser", iss.URL() + authPath, "the client emma-mcp-local may not exist on test", "Waiting for the sign-in (up to 10s)"} {
+	for _, want := range []string{"open this URL in a browser", b.opened, "the client emma-mcp-local may not exist on test", "Waiting for the sign-in (up to 10s)"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("output lacks %q:\n%s", want, text)
 		}
 	}
+	// The printed and opened URL is the loopback page, not the issuer's.
+	if !loopbackPage.MatchString(b.opened) || strings.Contains(text, authPath) {
+		t.Errorf("opened %q, output:\n%s", b.opened, text)
+	}
 	noSecrets(t, text, code, got.Access, got.Refresh)
 	// The listener is closed once Login returns.
-	redirect, _ := callbackURL(t, b.urls[0])
-	if c, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", strings.TrimSuffix(strings.TrimPrefix(redirect, "http://"), "/callback")); err == nil {
+	if c, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", strings.TrimSuffix(strings.TrimPrefix(b.opened, "http://"), "/")); err == nil {
 		_ = c.Close()
 		t.Error("the callback listener is still open")
 	}
@@ -199,12 +202,13 @@ func TestLogin_NoBrowser(t *testing.T) {
 	if err == nil || err.Error() != "no sign-in within 50ms: nothing was stored" {
 		t.Errorf("timeout: %v", err)
 	}
-	if !strings.Contains(out.String(), "Could not open a browser (no display): open the URL above.") {
+	if !strings.Contains(out.String(), "Could not open a browser (no display): open the URL above.") || !loopbackPage.MatchString(out.String()) {
 		t.Errorf("output:\n%s", out.String())
 	}
 	out.Reset()
 	_, err = testRealm(iss).Login(context.Background(), LoginOptions{Out: &out, Timeout: 50 * time.Millisecond})
-	if err == nil || strings.Contains(out.String(), "Could not open") || !strings.Contains(out.String(), iss.URL()+authPath) {
+	if err == nil || strings.Contains(out.String(), "Could not open") || strings.Contains(out.String(), authPath) ||
+		!loopbackPage.MatchString(out.String()) {
 		t.Errorf("no browser: %v\n%s", err, out.String())
 	}
 }

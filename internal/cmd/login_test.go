@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"sync"
@@ -19,12 +20,32 @@ import (
 	"github.com/emma-community/emma-mcp/internal/testutil"
 )
 
-// browser plays the user's browser: it loads the sign-in page, follows the
-// issuer's redirect to the loopback callback and keeps every URL it saw.
+// browser plays the user's browser: it loads the loopback sign-in page,
+// clicks the link of the identity provider pick ("" is email and password),
+// follows the issuer's redirect to the callback and keeps every URL it saw.
 type browser struct {
+	pick string
 	mu   sync.Mutex
 	urls []string
 	wg   sync.WaitGroup
+}
+
+// linkFor loads the sign-in page at pageURL and returns the link whose
+// kc_idp_hint is pick.
+func linkFor(pageURL, pick string) (string, error) {
+	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, pageURL, http.NoBody)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	body, _ := io.ReadAll(resp.Body)
+	for _, l := range testutil.PageLinks(string(body)) {
+		if u, err := url.Parse(l.URL); err == nil && u.Query().Get("kc_idp_hint") == pick {
+			return l.URL, nil
+		}
+	}
+	return "", errors.New("no link for " + pick + " on the page " + string(body))
 }
 
 // open is App.Open.
@@ -38,7 +59,11 @@ func (b *browser) open(u string) error {
 			b.mu.Unlock()
 			return nil
 		}}
-		req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, u, http.NoBody)
+		link, err := linkFor(u, b.pick)
+		if err != nil {
+			return
+		}
+		req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, link, http.NoBody)
 		if resp, err := hc.Do(req); err == nil {
 			_, _ = io.Copy(io.Discard, resp.Body)
 			_ = resp.Body.Close()
@@ -337,8 +362,9 @@ func TestLogin_UnreadableReplaced(t *testing.T) {
 	}
 }
 
-// TestLogin_NoBrowser: --no-browser prints the URL and opens nothing; with
-// no callback the wait ends at the timeout, nothing stored.
+// TestLogin_NoBrowser: --no-browser prints the loopback page URL, not the
+// issuer's, and opens nothing; with no callback the wait ends at the timeout,
+// nothing stored.
 func TestLogin_NoBrowser(t *testing.T) {
 	s := newStand(t)
 	a := s.app()
@@ -348,13 +374,44 @@ func TestLogin_NoBrowser(t *testing.T) {
 		t.Fatalf("exit %d", code)
 	}
 	errOut := s.stderr.String()
-	if !strings.Contains(errOut, s.test.Issuer+"/protocol/openid-connect/auth?") || !strings.Contains(errOut, "50ms") {
+	if !loopbackLine.MatchString(errOut) || strings.Contains(errOut, "/protocol/openid-connect/auth") || !strings.Contains(errOut, "50ms") {
 		t.Errorf("stderr %q", errOut)
 	}
 	if _, ok := s.store.get(s.test.Issuer); ok {
 		t.Error("stored a sign-in")
 	}
 }
+
+// TestLogin_NoBrowserPage: the URL --no-browser prints is the sign-in page of
+// the running login: its link for an identity provider leads through the
+// issuer to the callback, and the login ends signed in.
+func TestLogin_NoBrowserPage(t *testing.T) {
+	s := newStand(t)
+	a := s.app()
+	a.LoginTimeout = 10 * time.Second
+	done := make(chan int, 1)
+	go func() { done <- a.Run(t.Context(), []string{"login", "--no-browser"}) }()
+	var page string
+	for deadline := time.Now().Add(10 * time.Second); page == "" && time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		if m := loopbackLine.FindStringSubmatch(s.stderr.String()); m != nil {
+			page = m[2]
+		}
+	}
+	if page == "" {
+		t.Fatalf("no page URL on stderr: %s", s.stderr.String())
+	}
+	b := &browser{pick: "github"}
+	_ = b.open(page)
+	if code := <-done; code != 0 {
+		t.Fatalf("exit %d: %s", code, s.stderr.String())
+	}
+	if _, ok := s.store.get(s.test.Issuer); !ok || s.iss.Local.LastAuthorize().Get("kc_idp_hint") != "github" || len(b.codes()) != 1 {
+		t.Errorf("stored %v, authorization request %v", ok, s.iss.Local.LastAuthorize())
+	}
+}
+
+// loopbackLine matches the loopback sign-in page URL alone on a line.
+var loopbackLine = regexp.MustCompile(`(?m)(^|\s)(http://127\.0\.0\.1:\d+/)$`)
 
 // TestLogin_SystemBrowser: without App.Open, login opens the URL with the
 // system opener (a fake on PATH here).
