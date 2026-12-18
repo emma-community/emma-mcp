@@ -142,11 +142,15 @@ func (a *App) login(ctx context.Context, tg target, open func(string) error) err
 		return err
 	}
 	store := a.store()
+	// A store that is not available now still may take the new sign-in
+	// (a fallback); only Save tells that nothing can keep it.
 	old, err := store.Load(c.Issuer)
 	switch {
+	case err == nil, errors.Is(err, auth.ErrNotSignedIn), errors.Is(err, auth.ErrUnreadable),
+		errors.Is(err, auth.ErrStoreUnavailable):
 	case errors.Is(err, auth.ErrNewerLogin):
 		return err
-	case err != nil && !errors.Is(err, auth.ErrNotSignedIn) && !errors.Is(err, auth.ErrUnreadable):
+	default:
 		return fmt.Errorf("cannot use the system keychain (%w): use a service app instead, set %s and %s",
 			err, emma.EnvClientID, emma.EnvClientSecret)
 	}
@@ -189,10 +193,17 @@ func (a *App) logout(ctx context.Context, tg target) error {
 		return nil
 	case err == nil:
 		a.revoke(ctx, oauth.Realm{Contour: c, HTTP: a.HTTPClient}, s.RefreshToken, "the sign-in")
-	case !errors.Is(err, auth.ErrUnreadable):
+	case !errors.Is(err, auth.ErrUnreadable) && !errors.Is(err, auth.ErrStoreUnavailable):
 		return err
 	}
-	if err := store.Delete(c.Issuer); err != nil {
+	// Unreadable or unavailable: nothing to revoke, but another store may
+	// still hold an entry to remove.
+	err = store.Delete(c.Issuer)
+	switch {
+	case errors.Is(err, auth.ErrNotSignedIn):
+		_, _ = fmt.Fprintf(a.Stdout, "Not signed in to %s\n", c.Issuer)
+		return nil
+	case err != nil:
 		return fmt.Errorf("could not remove the stored sign-in: %w", err)
 	}
 	_, _ = fmt.Fprintf(a.Stdout, "Signed out of %s\n", c.Issuer)

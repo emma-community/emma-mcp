@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -36,7 +37,7 @@ type App struct {
 	// Ready, when set, is told the address `serve` listens on (tests).
 	Ready func(net.Addr)
 	// Store, when set, keeps the user's sign-in instead of the system
-	// keychain (tests).
+	// keychain with its file fallback (tests).
 	Store auth.Store
 	// Contour, when set, looks up a contour instead of
 	// [oauth.LookupContour] (tests point it at a fake issuer).
@@ -53,6 +54,9 @@ type App struct {
 	// Version, when set, is the build's version instead of
 	// [buildinfo.Version] (tests).
 	Version string
+
+	storeOnce    sync.Once
+	defaultStore auth.Store
 }
 
 // Main runs the command line of the process and returns its exit code.
@@ -116,12 +120,16 @@ func (a *App) versionCmd() *cobra.Command {
 	}
 }
 
-// store is where the user's sign-in is kept.
+// store is where the user's sign-in is kept: the system keychain, else
+// a file, warned about once per run on stderr.
 func (a *App) store() auth.Store {
 	if a.Store != nil {
 		return a.Store
 	}
-	return auth.NewKeyringStore()
+	a.storeOnce.Do(func() {
+		a.defaultStore = auth.NewFallbackStore(auth.NewKeyringStore(), auth.NewFileStore(), a.Stderr)
+	})
+	return a.defaultStore
 }
 
 // contour looks up the contour called name.
