@@ -121,8 +121,8 @@ func TestLoopback_HostMismatch(t *testing.T) {
 }
 
 // TestLoopback_Routes: the loopback server answers GET /callback only; the
-// old sign-in page at / is gone, and any other path or method is 404 and
-// changes nothing.
+// old sign-in page at / is gone, and any other path or method (HEAD
+// included) is 404 and changes nothing: the good GET after them still logs in.
 func TestLoopback_Routes(t *testing.T) {
 	iss := testutil.NewIssuer(t)
 	p := startLogin(t, iss, testRealm(iss))
@@ -136,6 +136,10 @@ func TestLoopback_Routes(t *testing.T) {
 		{http.MethodPost, "/"},
 		{http.MethodDelete, "/"},
 		{http.MethodPost, "/callback?state=" + state + "&code=c"},
+		// HEAD is no GET here: it must not use up the one-use callback.
+		{http.MethodHead, "/callback?state=" + state + "&code=c"},
+		{http.MethodHead, "/callback"},
+		{http.MethodHead, "/"},
 	} {
 		if s := status(t, tc.method, base+tc.path, ""); s != http.StatusNotFound {
 			t.Errorf("%s %s: %d, want 404", tc.method, tc.path, s)

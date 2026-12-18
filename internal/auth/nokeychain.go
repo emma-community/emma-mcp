@@ -81,10 +81,14 @@ func secretServiceMissing(err error) bool {
 	case errors.As(err, &val):
 		return missingService(val.Name)
 	}
+	// dbus-launch not found or failing to start, and a bus socket that
+	// cannot be dialed. A net error of any other operation (a read or a
+	// write that fails: the bus dropped the call) is a keychain that
+	// existed and failed, which keeps its error.
 	var execErr *exec.Error
 	var exitErr *exec.ExitError
 	var opErr *net.OpError
-	if errors.As(err, &execErr) || errors.As(err, &exitErr) || errors.As(err, &opErr) {
+	if errors.As(err, &execErr) || errors.As(err, &exitErr) || (errors.As(err, &opErr) && opErr.Op == "dial") {
 		return true
 	}
 	for _, prefix := range sessionBusErrors {

@@ -213,7 +213,7 @@ func TestLogin_NoBrowser(t *testing.T) {
 	var out bytes.Buffer
 	_, err := testRealm(iss).Login(context.Background(), LoginOptions{
 		Open: func(string) error { return errors.New("no display") }, Out: &out, Timeout: 50 * time.Millisecond})
-	if err == nil || err.Error() != "no sign-in within 50ms: nothing was stored" {
+	if err == nil || err.Error() != "no sign-in within 50ms: nothing was stored (signed in on the portal and nothing came back here? that portal may not pass mcp_next on yet)" {
 		t.Errorf("timeout: %v", err)
 	}
 	if !strings.Contains(out.String(), "Could not open a browser (no display): open the URL above.") || !signInLine.MatchString(out.String()) {

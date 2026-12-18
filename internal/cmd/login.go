@@ -154,7 +154,7 @@ func (a *App) login(ctx context.Context, tg target, open func(string) error) err
 		return err
 	}
 	store := a.store()
-	old, err := store.Load(c.Issuer)
+	_, err = store.Load(c.Issuer)
 	switch {
 	case err == nil, errors.Is(err, auth.ErrNotSignedIn), errors.Is(err, auth.ErrUnreadable):
 	case errors.Is(err, auth.ErrNewerLogin):
@@ -174,12 +174,15 @@ func (a *App) login(ctx context.Context, tg target, open func(string) error) err
 		a.revoke(ctx, realm, t.Refresh, "the refused sign-in")
 		return err
 	}
+	olds := store.Sessions(c.Issuer)
 	if err := store.Save(c.Issuer, auth.Session{RefreshToken: t.Refresh, SID: t.SID}); err != nil {
 		a.revoke(ctx, realm, t.Refresh, "the sign-in that could not be stored")
 		return fmt.Errorf("could not store the sign-in: %w", err)
 	}
-	if old.RefreshToken != "" && old.SID != t.SID {
-		a.revoke(ctx, realm, old.RefreshToken, "the previous sign-in")
+	for _, old := range olds {
+		if old.SID != t.SID {
+			a.revoke(ctx, realm, old.RefreshToken, "the previous sign-in")
+		}
 	}
 	_, _ = fmt.Fprintf(a.Stdout, "Signed in as %s (%s)\n", t.Identity().Email, c.Issuer)
 	if a.Getenv(emma.EnvClientID) != "" || a.Getenv(emma.EnvClientSecret) != "" || s.ClientID != "" || s.ClientSecret != "" {
@@ -197,17 +200,20 @@ func (a *App) logout(ctx context.Context, tg target) error {
 		return err
 	}
 	store := a.store()
-	s, err := store.Load(c.Issuer)
+	_, err = store.Load(c.Issuer)
 	switch {
 	case errors.Is(err, auth.ErrNotSignedIn):
 		_, _ = fmt.Fprintf(a.Stdout, "Not signed in to %s\n", c.Issuer)
 		return nil
-	case err == nil:
-		a.revoke(ctx, oauth.Realm{Contour: c, HTTP: a.HTTPClient}, s.RefreshToken, "the sign-in")
-	case !errors.Is(err, auth.ErrUnreadable):
+	case err != nil && !errors.Is(err, auth.ErrUnreadable):
 		return err
 	}
-	// Unreadable: nothing to revoke, but the entry is still removed.
+	// Every readable session is revoked, not only the one Load returned:
+	// an unreadable entry has none, and the entry is still removed.
+	realm := oauth.Realm{Contour: c, HTTP: a.HTTPClient}
+	for _, s := range store.Sessions(c.Issuer) {
+		a.revoke(ctx, realm, s.RefreshToken, "the sign-in")
+	}
 	err = store.Delete(c.Issuer)
 	switch {
 	case errors.Is(err, auth.ErrNotSignedIn):

@@ -16,12 +16,13 @@ import (
 // stored, [ErrNotSignedIn]. A login (Save) removes the file entry, then
 // goes to the keychain; only a keychain that is not available sends it to
 // the file, with one warning. So a file entry is always the newer login.
-// A login that goes to the file revokes no older keychain sign-in: a
-// machine with no keychain has none, and one left by an entry too big for
-// the keychain is not used while the file holds the login. A logout where
-// the keychain is not available (an SSH session with no D-Bus on a desktop
-// that has a keychain) removes the file entry only; a keychain sign-in
-// stays until a logout where the keychain answers.
+// Both stores can hold a session at once (a login with no D-Bus on a
+// desktop that has a keychain), and only the file's is used while it is
+// there. [FallbackStore.Sessions] lists every readable one, so that a
+// login and a logout revoke each on the issuer, not only the one Load
+// returns. A logout where the keychain is not available removes the file
+// entry only: the keychain sign-in is not seen, so it stays live until a
+// logout where the keychain answers.
 type FallbackStore struct {
 	keyring Store
 	file    *FileStore
@@ -97,6 +98,14 @@ func (f *FallbackStore) Save(issuer string, s Session) error {
 			kerr, f.file.Path(issuer))
 	})
 	return nil
+}
+
+// Sessions returns the session of the file and the one of the keychain, each
+// when it can be read. Load shows only the file's when there is one, and
+// nothing of the keychain's when the file entry is unreadable; a logout and
+// a login revoke every one listed here.
+func (f *FallbackStore) Sessions(issuer string) []Session {
+	return append(f.file.Sessions(issuer), f.keyring.Sessions(issuer)...)
 }
 
 // Delete removes the session of issuer from both stores. A keychain that

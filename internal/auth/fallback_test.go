@@ -101,6 +101,8 @@ func (k *keyStore) Delete(issuer string) error {
 	return nil
 }
 
+func (k *keyStore) Sessions(issuer string) []Session { return sessionOf(k.Load(issuer)) }
+
 func (k *keyStore) get(issuer string) (Session, bool) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
@@ -203,6 +205,57 @@ func TestFallbackStore_FileWins(t *testing.T) {
 	}
 	if got, _ := k.get(testIssuer); got.RefreshToken != "rk" || k.saves != 0 {
 		t.Errorf("keychain holds %v after %d saves", got, k.saves)
+	}
+}
+
+// TestFallbackStore_Sessions: every readable session of both stores is
+// listed, the file's first; an unreadable file entry or a keychain that
+// does not answer contributes none, and Load's own answer does not matter.
+func TestFallbackStore_Sessions(t *testing.T) {
+	fileS, keyS := Session{RefreshToken: "rf", SID: "file"}, Session{RefreshToken: "rk", SID: "keychain"}
+	for _, tc := range []struct {
+		name       string
+		file, key  bool
+		unreadable bool
+		keyErr     error
+		want       []Session
+	}{
+		{name: "both", file: true, key: true, want: []Session{fileS, keyS}},
+		{name: "file only", file: true, want: []Session{fileS}},
+		{name: "keychain only", key: true, want: []Session{keyS}},
+		{name: "unreadable file hides nothing", key: true, unreadable: true, want: []Session{keyS}},
+		{name: "keychain not available", file: true, key: true, keyErr: noDBus, want: []Session{fileS}},
+		{name: "none"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			fb, k, f, _ := fallback(t)
+			if tc.file {
+				if err := f.Save(testIssuer, fileS); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.unreadable {
+				if err := os.MkdirAll(filepath.Dir(f.Path(testIssuer)), 0o700); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(f.Path(testIssuer), []byte("{not json"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if tc.key {
+				k.m[testIssuer] = keyS
+			}
+			k.err = tc.keyErr
+			got := fb.Sessions(testIssuer)
+			if len(got) != len(tc.want) {
+				t.Fatalf("Sessions = %v, want %v", got, tc.want)
+			}
+			for i := range got {
+				if got[i] != tc.want[i] {
+					t.Errorf("Sessions[%d] = %v, want %v", i, got[i], tc.want[i])
+				}
+			}
+		})
 	}
 }
 

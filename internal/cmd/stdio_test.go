@@ -81,6 +81,13 @@ func (s *memStore) Delete(issuer string) error {
 	return nil
 }
 
+func (s *memStore) Sessions(issuer string) []auth.Session {
+	if v, err := s.Load(issuer); err == nil {
+		return []auth.Session{v}
+	}
+	return nil
+}
+
 func (s *memStore) get(issuer string) (auth.Session, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

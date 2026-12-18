@@ -78,6 +78,8 @@ func TestNoKeychain(t *testing.T) {
 		{name: "no dbus-launch", err: &exec.Error{Name: "dbus-launch", Err: exec.ErrNotFound}, secretService: true},
 		{name: "dbus-launch failed", err: &exec.ExitError{}, secretService: true},
 		{name: "no bus socket", err: &net.OpError{Op: "dial", Net: "unix", Err: syscall.ENOENT}, secretService: true},
+		{name: "bus dropped the call", err: &net.OpError{Op: "write", Net: "unix", Err: syscall.EPIPE}},
+		{name: "bus reset", err: fmt.Errorf("call: %w", &net.OpError{Op: "read", Net: "unix", Err: syscall.ECONNRESET})},
 		{name: "no session bus address", err: errors.New("dbus: couldn't determine address of session bus"), secretService: true},
 		{name: "invalid bus address", err: errors.New("dbus: invalid bus address (no transport)"), secretService: true},
 		{name: "bus authentication", err: errors.New("dbus: authentication failed"), secretService: true},

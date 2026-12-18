@@ -55,6 +55,13 @@ func (m *memStore) Load(issuer string) (Session, error) {
 	return s, nil
 }
 
+func (m *memStore) Sessions(issuer string) []Session {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	s, ok := m.entries[issuer]
+	return sessionOf(s, map[bool]error{true: nil, false: ErrNotSignedIn}[ok])
+}
+
 func (m *memStore) Save(issuer string, s Session) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()

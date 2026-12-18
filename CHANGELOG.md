@@ -13,12 +13,21 @@ changes.
   and password, Google, GitHub, Microsoft) instead of a page served on the
   loopback port, then goes on to the `emma-mcp-local` authorization request
   carried in the `mcp_next` parameter. It needs a portal that carries
-  `mcp_next` through the sign-in. The loopback server answers `GET /callback`
-  only. `--no-browser` prints the portal URL.
+  `mcp_next` through the sign-in; without one the login times out with
+  nothing stored, and the error says so. The loopback server answers
+  `GET /callback` only (a HEAD request is 404 and does not use up the
+  callback). `--no-browser` prints the portal URL. The browser must reach
+  the loopback port of the machine where `login` runs: over SSH or in a
+  container, forward that port.
+- `emma-mcp logout` and `emma-mcp login` revoke every readable sign-in of the
+  contour (a file entry and a keychain entry can both exist), not only the
+  one in use. A net error other than a failed dial no longer counts as "no
+  keychain".
 
-- Behaviour change: `emma-mcp login` works without a system keychain (headless Linux, WSL,
+- Behaviour change: `emma-mcp login` works on a machine with no system keychain (headless Linux, WSL,
   containers: no D-Bus session or no Secret Service; an entry too big for
-  the platform's keychain): the sign-in is then kept in a file readable by
+  the platform's keychain), where a browser can reach the loopback port (the
+  file is no way to sign in with no browser on the machine): the sign-in is then kept in a file readable by
   your user only, in `<user config dir>/emma-mcp/logins`, with a warning
   on stderr, the way `gh` and `gcloud` do. A sign-in in the keychain is
   used as before; a later login that reaches the keychain removes the

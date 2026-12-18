@@ -103,6 +103,11 @@ func (f *FileStore) SaveIfSession(issuer string, s Session) error {
 	return f.write(issuer, s)
 }
 
+// Sessions is the one session of issuer the file holds, if readable.
+func (f *FileStore) Sessions(issuer string) []Session {
+	return sessionOf(f.Load(issuer))
+}
+
 // Delete removes the session of issuer, an unreadable one included. A file
 // of a newer format is left as it is ([ErrNewerLogin]).
 func (f *FileStore) Delete(issuer string) error {

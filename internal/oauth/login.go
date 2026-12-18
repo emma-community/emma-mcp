@@ -95,19 +95,24 @@ func randomState() string {
 }
 
 // loopbackHandler is the loopback server of one login: the callback at
-// GET /callback, 404 for anything else. A request whose Host is not host
+// GET /callback, 404 for anything else, HEAD included (a pre-fetch must not
+// use up the one-use callback). A request whose Host is not host
 // (127.0.0.1:port) is 400: a page of another site cannot reach the server
 // through a DNS name it controls (rebinding).
 func loopbackHandler(host string, cb http.Handler) http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("GET /callback", cb)
+	// No method in the pattern: a "GET /callback" pattern matches HEAD too.
+	mux.Handle("/callback", cb)
 	mux.HandleFunc("/", http.NotFound)
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		if req.Host != host {
+		switch {
+		case req.Host != host:
 			http.Error(w, "emma-mcp: this server answers on "+host+" only", http.StatusBadRequest)
-			return
+		case req.Method != http.MethodGet:
+			http.NotFound(w, req)
+		default:
+			mux.ServeHTTP(w, req)
 		}
-		mux.ServeHTTP(w, req)
 	})
 }
 
@@ -166,7 +171,7 @@ func (c *callback) wait(ctx context.Context, timeout time.Duration) (string, err
 	case res := <-c.result:
 		return res.code, res.err
 	case <-timer.C:
-		return "", fmt.Errorf("no sign-in within %s: nothing was stored", timeout)
+		return "", fmt.Errorf("no sign-in within %s: nothing was stored (signed in on the portal and nothing came back here? that portal may not pass mcp_next on yet)", timeout)
 	case <-ctx.Done():
 		return "", ctx.Err()
 	}

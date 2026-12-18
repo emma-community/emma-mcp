@@ -75,6 +75,20 @@ type Store interface {
 	// Delete removes the session of issuer; [ErrNotSignedIn] when there is
 	// none.
 	Delete(issuer string) error
+	// Sessions returns every session of issuer the store holds and can
+	// read, for a logout or a login to revoke each one: more than one
+	// when the store keeps entries in two places. An unreadable entry or
+	// a store that does not answer contributes none.
+	Sessions(issuer string) []Session
+}
+
+// sessionOf is s as the sessions of a store that answered err: none unless
+// it read one.
+func sessionOf(s Session, err error) []Session {
+	if err != nil {
+		return nil
+	}
+	return []Session{s}
 }
 
 // keyringService is the service name of the keychain entries; the account
@@ -153,6 +167,11 @@ func (k *KeyringStore) SaveIfSession(issuer string, s Session) error {
 		return ErrOtherLogin
 	}
 	return k.write(issuer, s)
+}
+
+// Sessions is the one session of issuer the keychain holds, if readable.
+func (k *KeyringStore) Sessions(issuer string) []Session {
+	return sessionOf(k.Load(issuer))
 }
 
 // write stores s as the entry of issuer.
