@@ -81,6 +81,23 @@ func (s *memStore) Delete(issuer string) error {
 	return nil
 }
 
+func (s *memStore) DeleteIfSession(issuer, sid string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.deleteErr != nil {
+		return s.deleteErr
+	}
+	cur, ok := s.m[issuer]
+	switch {
+	case !ok:
+		return auth.ErrNotSignedIn
+	case cur.SID != sid:
+		return auth.ErrOtherLogin
+	}
+	delete(s.m, issuer)
+	return nil
+}
+
 func (s *memStore) Sessions(issuer string) []auth.Session {
 	if v, err := s.Load(issuer); err == nil {
 		return []auth.Session{v}

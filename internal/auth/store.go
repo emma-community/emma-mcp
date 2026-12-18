@@ -82,6 +82,18 @@ type Store interface {
 	Sessions(issuer string) []Session
 }
 
+// Keychain is the [Store] of the system keychain as a [FallbackStore]
+// uses it: a login that cannot be kept is taken out again by its sid, so
+// that a newer login saved in between is left as it is.
+type Keychain interface {
+	Store
+	// DeleteIfSession removes the session of issuer only when it is the
+	// session sid: [ErrNotSignedIn] when there is none, [ErrOtherLogin]
+	// when it is another sid, the error of reading it otherwise. Nothing is
+	// deleted then.
+	DeleteIfSession(issuer, sid string) error
+}
+
 // sessionOf is s as the sessions of a store that answered err: none unless
 // it read one.
 func sessionOf(s Session, err error) []Session {
@@ -189,6 +201,24 @@ func (k *KeyringStore) write(issuer string, s Session) error {
 	// the entry is for; it goes to the keychain only.
 	b, _ := json.Marshal(entry{V: entryVersion, SID: s.SID, RefreshToken: s.RefreshToken}) //nolint:gosec // G117, see above
 	return k.within(func() error { return k.backend.Set(keyringService, issuer, string(b)) })
+}
+
+// DeleteIfSession removes the session of issuer only when the entry holds
+// the session sid: [ErrNotSignedIn] when there is no entry, [ErrOtherLogin]
+// when it holds another sid (a newer login), the error of reading it
+// otherwise, an unreadable entry ([ErrUnreadable]) included, since it is
+// not provably the one of sid. Nothing is deleted then. The keychain has
+// no compare-and-set: a write by another process between the read and the
+// delete here is not seen.
+func (k *KeyringStore) DeleteIfSession(issuer, sid string) error {
+	stored, err := k.read(issuer)
+	if err != nil {
+		return err
+	}
+	if stored.SID != sid {
+		return ErrOtherLogin
+	}
+	return k.within(func() error { return k.backend.Delete(keyringService, issuer) })
 }
 
 // Delete removes the session of issuer, an unreadable one included. An

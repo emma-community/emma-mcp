@@ -196,6 +196,76 @@ func TestKeyringStore_SaveIfSession(t *testing.T) {
 	}
 }
 
+// entryKeyring is a keychain backend holding at most one entry, raw (when
+// held), that it reads with getErr and deletes with deleteErr.
+type entryKeyring struct {
+	raw               string
+	held              bool
+	getErr, deleteErr error
+}
+
+func (e *entryKeyring) Get(string, string) (string, error) {
+	switch {
+	case e.getErr != nil:
+		return "", e.getErr
+	case !e.held:
+		return "", keyring.ErrNotFound
+	}
+	return e.raw, nil
+}
+
+func (e *entryKeyring) Set(_, _, raw string) error { e.raw, e.held = raw, true; return nil }
+
+func (e *entryKeyring) Delete(string, string) error {
+	if e.deleteErr != nil {
+		return e.deleteErr
+	}
+	e.held = false
+	return nil
+}
+
+// TestKeyringStore_DeleteIfSession: the entry is deleted only when it holds
+// the session of the sid; another sid, no entry, an entry that cannot be
+// read or a keychain that does not answer delete nothing, and a delete the
+// keychain refuses after the read is that refusal.
+func TestKeyringStore_DeleteIfSession(t *testing.T) {
+	const ours = `{"v":2,"sid":"sid-a","refresh_token":"ra"}`
+	refused := errors.New("access denied")
+	for _, tc := range []struct {
+		name     string
+		backend  *entryKeyring
+		wantErr  error
+		wantMsg  string // the error, when it is not a sentinel
+		wantHeld bool   // the entry is still there
+	}{
+		{name: "same sid", backend: &entryKeyring{raw: ours, held: true}},
+		{name: "other sid", backend: &entryKeyring{raw: `{"v":2,"sid":"sid-b","refresh_token":"rb"}`, held: true}, wantErr: ErrOtherLogin, wantHeld: true},
+		{name: "no entry", backend: &entryKeyring{}, wantErr: ErrNotSignedIn},
+		{name: "unreadable entry", backend: &entryKeyring{raw: "{not json", held: true}, wantErr: ErrUnreadable, wantHeld: true},
+		{name: "newer entry", backend: &entryKeyring{raw: `{"v":3,"sid":"sid-a"}`, held: true}, wantErr: ErrNewerLogin, wantHeld: true},
+		{
+			name: "no keychain", backend: &entryKeyring{raw: ours, held: true, getErr: keyring.ErrUnsupportedPlatform},
+			wantErr: ErrStoreUnavailable, wantHeld: true,
+		},
+		{
+			name: "delete refused after the read", backend: &entryKeyring{raw: ours, held: true, deleteErr: refused},
+			wantErr: refused, wantMsg: "the keychain refused: access denied", wantHeld: true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			raw := tc.backend.raw
+			k := &KeyringStore{backend: tc.backend, timeout: time.Second}
+			err := k.DeleteIfSession(testIssuer, "sid-a")
+			if !errors.Is(err, tc.wantErr) || (tc.wantErr == nil) != (err == nil) || (tc.wantMsg != "" && err.Error() != tc.wantMsg) {
+				t.Errorf("DeleteIfSession = %v, want %v %q", err, tc.wantErr, tc.wantMsg)
+			}
+			if tc.backend.held != tc.wantHeld || tc.backend.raw != raw {
+				t.Errorf("entry held %v, %q; want held %v, %q", tc.backend.held, tc.backend.raw, tc.wantHeld, raw)
+			}
+		})
+	}
+}
+
 // TestKeyringStore_NewerEntryKept: an entry of a newer format is neither
 // overwritten nor deleted; an unreadable one is replaced or deleted.
 func TestKeyringStore_NewerEntryKept(t *testing.T) {

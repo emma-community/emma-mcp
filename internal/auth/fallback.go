@@ -15,7 +15,8 @@ import (
 // at all ([ErrStoreUnavailable]): with no file entry either, nothing is
 // stored, [ErrNotSignedIn]. A login (Save) goes to the keychain, then
 // removes the file entry, and fails when it cannot, taking the new one out
-// of the keychain again; only a keychain that is not available sends it to
+// of the keychain again (only it: a newer login saved there in between
+// stays); only a keychain that is not available sends it to
 // the file, with one warning. So a file entry is always the newer login of
 // a login that succeeded.
 // Both stores can hold a session at once (a login with no D-Bus on a
@@ -26,7 +27,7 @@ import (
 // entry only: the keychain sign-in is not seen, so it stays live until a
 // logout where the keychain answers.
 type FallbackStore struct {
-	keyring Store
+	keyring Keychain
 	file    *FileStore
 	warn    io.Writer
 	once    sync.Once
@@ -34,7 +35,7 @@ type FallbackStore struct {
 
 // NewFallbackStore returns the store in keyring, falling back to file; the
 // warning of a login kept in the file goes to warn.
-func NewFallbackStore(keyring Store, file *FileStore, warn io.Writer) *FallbackStore {
+func NewFallbackStore(keyring Keychain, file *FileStore, warn io.Writer) *FallbackStore {
 	return &FallbackStore{keyring: keyring, file: file, warn: warn}
 }
 
@@ -73,7 +74,9 @@ func nothingWithoutKeychain(err error) error {
 // file, which Load would read first: a file entry it cannot remove fails
 // the login, and the new one is removed from the keychain again, so the
 // file's stays the one in use and nothing is left behind it; a keychain
-// that cannot remove it either is named in the error too. A keychain
+// that cannot remove it either is named in the error too. A newer login
+// (another process) that replaced the new one in the keychain in between
+// is left as it is. A keychain
 // that refuses fails the login with the file untouched. With no keychain
 // it writes the file, which replaces the older entry only once the new one
 // is complete (a rename), so a failed write keeps it; and warns, once per
@@ -82,7 +85,7 @@ func (f *FallbackStore) Save(issuer string, s Session) error {
 	kerr := f.keyring.Save(issuer, s)
 	switch {
 	case kerr == nil:
-		return f.dropFileLogin(issuer)
+		return f.dropFileLogin(issuer, s)
 	case !errors.Is(kerr, ErrStoreUnavailable):
 		return kerr
 	}
@@ -96,16 +99,17 @@ func (f *FallbackStore) Save(issuer string, s Session) error {
 	return nil
 }
 
-// dropFileLogin removes the file entry of issuer once a login is in the
-// keychain. When the entry stays, the login is taken out of the keychain
-// again: the error says whether that worked.
-func (f *FallbackStore) dropFileLogin(issuer string) error {
+// dropFileLogin removes the file entry of issuer once the login s is in
+// the keychain. When the entry stays, s is taken out of the keychain
+// again, by its sid: a newer login that replaced it there in between is
+// left as it is. The error says whether s is still kept.
+func (f *FallbackStore) dropFileLogin(issuer string, s Session) error {
 	ferr := f.file.Delete(issuer)
 	if ferr == nil || errors.Is(ferr, ErrNotSignedIn) {
 		return nil
 	}
 	path := f.file.Path(issuer)
-	if kerr := f.keyring.Delete(issuer); kerr != nil && !errors.Is(kerr, ErrNotSignedIn) {
+	if kerr := f.keyring.DeleteIfSession(issuer, s.SID); kerr != nil && !errors.Is(kerr, ErrNotSignedIn) && !errors.Is(kerr, ErrOtherLogin) {
 		return fmt.Errorf("the older sign-in in %s cannot be removed (%w), and the new one cannot be taken out of the keychain: %w", path, ferr, kerr)
 	}
 	return fmt.Errorf("the older sign-in in %s cannot be removed (%w); the new one was not kept", path, ferr)

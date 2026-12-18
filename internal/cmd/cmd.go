@@ -57,7 +57,7 @@ type App struct {
 
 	// keyring is the keychain of the default store; nil is the system
 	// keychain. Tests inject theirs here.
-	keyring      auth.Store
+	keyring      auth.Keychain
 	storeOnce    sync.Once
 	defaultStore auth.Store
 }
