@@ -81,7 +81,7 @@ func (s *memStore) Delete(issuer string) error {
 	return nil
 }
 
-func (s *memStore) DeleteIfSession(issuer, sid string) error {
+func (s *memStore) DeleteIfSession(issuer string, v auth.Session) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.deleteErr != nil {
@@ -91,7 +91,7 @@ func (s *memStore) DeleteIfSession(issuer, sid string) error {
 	switch {
 	case !ok:
 		return auth.ErrNotSignedIn
-	case cur.SID != sid:
+	case cur != v:
 		return auth.ErrOtherLogin
 	}
 	delete(s.m, issuer)

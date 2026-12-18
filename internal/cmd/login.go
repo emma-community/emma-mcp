@@ -147,7 +147,8 @@ func (a *App) currentContext(path string) (config.Settings, error) {
 
 // login signs the user in and stores the sign-in, in place of the one
 // stored before, which it then revokes. Nothing is stored when the sign-in
-// fails or its tokens are not usable.
+// fails or its tokens are not usable. A revocation ends the whole Keycloak
+// session: a token is never revoked while a sign-in of its sid is kept.
 func (a *App) login(ctx context.Context, tg target, open func(string) error) error {
 	c, s, err := a.resolve(tg)
 	if err != nil {
@@ -175,12 +176,15 @@ func (a *App) login(ctx context.Context, tg target, open func(string) error) err
 		return err
 	}
 	olds := store.Sessions(c.Issuer)
-	if err := store.Save(c.Issuer, auth.Session{RefreshToken: t.Refresh, SID: t.SID}); err != nil {
-		a.revoke(ctx, realm, t.Refresh, "the sign-in that could not be stored")
+	signIn := auth.Session{RefreshToken: t.Refresh, SID: t.SID}
+	if err := store.Save(c.Issuer, signIn); err != nil {
+		if !endsOneOf(t.SID, store.Sessions(c.Issuer)...) {
+			a.revoke(ctx, realm, t.Refresh, "the sign-in that could not be stored")
+		}
 		return fmt.Errorf("could not store the sign-in: %w", err)
 	}
 	for _, old := range olds {
-		if old.SID != t.SID {
+		if !endsOneOf(old.SID, signIn) {
 			a.revoke(ctx, realm, old.RefreshToken, "the previous sign-in")
 		}
 	}
@@ -190,6 +194,19 @@ func (a *App) login(ctx context.Context, tg target, open func(string) error) err
 			emma.EnvClientID, emma.EnvClientSecret)
 	}
 	return nil
+}
+
+// endsOneOf reports whether revoking a refresh token of the SSO session sid
+// ends one of sessions: a revocation ends the whole Keycloak session, so
+// every sign-in of that sid with it (a login inside the SSO session of
+// another keeps its sid).
+func endsOneOf(sid string, sessions ...auth.Session) bool {
+	for _, s := range sessions {
+		if s.SID == sid {
+			return true
+		}
+	}
+	return false
 }
 
 // logout revokes and removes the stored sign-in of the contour. Not being

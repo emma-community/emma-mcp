@@ -101,18 +101,28 @@ func (f *FallbackStore) Save(issuer string, s Session) error {
 
 // dropFileLogin removes the file entry of issuer once the login s is in
 // the keychain. When the entry stays, s is taken out of the keychain
-// again, by its sid: a newer login that replaced it there in between is
-// left as it is. The error says whether s is still kept.
+// again, only while the keychain entry is s: a newer login that replaced
+// it there in between, or an entry this binary cannot read, is left as it
+// is. The error says whether s is still kept.
 func (f *FallbackStore) dropFileLogin(issuer string, s Session) error {
 	ferr := f.file.Delete(issuer)
 	if ferr == nil || errors.Is(ferr, ErrNotSignedIn) {
 		return nil
 	}
 	path := f.file.Path(issuer)
-	if kerr := f.keyring.DeleteIfSession(issuer, s.SID); kerr != nil && !errors.Is(kerr, ErrNotSignedIn) && !errors.Is(kerr, ErrOtherLogin) {
+	if kerr := f.keyring.DeleteIfSession(issuer, s); !notKept(kerr) {
 		return fmt.Errorf("the older sign-in in %s cannot be removed (%w), and the new one cannot be taken out of the keychain: %w", path, ferr, kerr)
 	}
 	return fmt.Errorf("the older sign-in in %s cannot be removed (%w); the new one was not kept", path, ferr)
+}
+
+// notKept reports whether err, the keychain's answer to taking a login out
+// again, means the login is no longer there: taken out, or no entry, or
+// an entry that is not it (another sign-in, or one this binary cannot read
+// and so did not just write).
+func notKept(err error) bool {
+	return err == nil || errors.Is(err, ErrNotSignedIn) || errors.Is(err, ErrOtherLogin) ||
+		errors.Is(err, ErrUnreadable) || errors.Is(err, ErrNewerLogin)
 }
 
 // Sessions returns the session of the file and the one of the keychain, each

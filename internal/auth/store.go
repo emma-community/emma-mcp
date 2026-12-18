@@ -83,15 +83,16 @@ type Store interface {
 }
 
 // Keychain is the [Store] of the system keychain as a [FallbackStore]
-// uses it: a login that cannot be kept is taken out again by its sid, so
-// that a newer login saved in between is left as it is.
+// uses it: a login that cannot be kept is taken out again only while the
+// entry is that login, so that a newer login saved in between is left as
+// it is.
 type Keychain interface {
 	Store
-	// DeleteIfSession removes the session of issuer only when it is the
-	// session sid: [ErrNotSignedIn] when there is none, [ErrOtherLogin]
-	// when it is another sid, the error of reading it otherwise. Nothing is
-	// deleted then.
-	DeleteIfSession(issuer, sid string) error
+	// DeleteIfSession removes the session of issuer only when it is s (the
+	// same sid and refresh token): [ErrNotSignedIn] when there is none,
+	// [ErrOtherLogin] when it is another sign-in, the error of reading it
+	// otherwise. Nothing is deleted then.
+	DeleteIfSession(issuer string, s Session) error
 }
 
 // sessionOf is s as the sessions of a store that answered err: none unless
@@ -204,18 +205,19 @@ func (k *KeyringStore) write(issuer string, s Session) error {
 }
 
 // DeleteIfSession removes the session of issuer only when the entry holds
-// the session sid: [ErrNotSignedIn] when there is no entry, [ErrOtherLogin]
-// when it holds another sid (a newer login), the error of reading it
+// s itself, its sid and its refresh token: [ErrNotSignedIn] when there is
+// no entry, [ErrOtherLogin] when it holds another sign-in (a newer login,
+// in another SSO session or in the same one), the error of reading it
 // otherwise, an unreadable entry ([ErrUnreadable]) included, since it is
-// not provably the one of sid. Nothing is deleted then. The keychain has
-// no compare-and-set: a write by another process between the read and the
+// not provably s. Nothing is deleted then. The keychain has no
+// compare-and-set: a write by another process between the read and the
 // delete here is not seen.
-func (k *KeyringStore) DeleteIfSession(issuer, sid string) error {
+func (k *KeyringStore) DeleteIfSession(issuer string, s Session) error {
 	stored, err := k.read(issuer)
 	if err != nil {
 		return err
 	}
-	if stored.SID != sid {
+	if stored != s {
 		return ErrOtherLogin
 	}
 	return k.within(func() error { return k.backend.Delete(keyringService, issuer) })

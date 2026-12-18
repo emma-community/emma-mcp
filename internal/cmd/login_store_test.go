@@ -212,11 +212,27 @@ func TestLogin_LockedKeychain(t *testing.T) {
 // TestLogin_FileNotRemovable: a login whose keychain save works but whose
 // older file sign-in cannot be removed fails, says that the new sign-in
 // was not kept, takes it out of the keychain again and revokes it; the
-// file sign-in stays the one in use, not revoked.
+// file sign-in stays the one in use, not revoked. A new sign-in inside the
+// SSO session of the file's (the same sid) is not revoked: that would end
+// the file's too.
 func TestLogin_FileNotRemovable(t *testing.T) {
 	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
 		t.Skip("file modes need a unix user other than root")
 	}
+	for _, tc := range []struct {
+		name        string
+		sameSession bool
+		revokes     int32
+	}{
+		{name: "another session", revokes: 1},
+		{name: "same session", sameSession: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) { loginFileNotRemovable(t, tc.sameSession, tc.revokes) })
+	}
+}
+
+func loginFileNotRemovable(t *testing.T, sameSession bool, revokes int32) {
+	t.Helper()
 	s := newStand(t)
 	a, path := s.defaultStore()
 	dir := filepath.Dir(path)
@@ -228,6 +244,9 @@ func TestLogin_FileNotRemovable(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) }) //nolint:gosec // a test directory, made read-only and back
+	if sameSession {
+		s.iss.Local.Shape(testutil.TokenShape{SID: sid})
+	}
 	b := &browser{}
 	a.Open = b.open
 	a.LoginTimeout = 10 * time.Second
@@ -235,7 +254,7 @@ func TestLogin_FileNotRemovable(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, s.stdout.String())
 	}
 	if want := "could not store the sign-in: the older sign-in in " + path + " cannot be removed ("; !strings.Contains(s.stderr.String(), want) ||
-		!strings.Contains(s.stderr.String(), "); the new one was not kept") || s.iss.Local.Revokes.Load() != 1 {
+		!strings.Contains(s.stderr.String(), "); the new one was not kept") || s.iss.Local.Revokes.Load() != revokes {
 		t.Errorf("stderr %q, revokes %d", s.stderr.String(), s.iss.Local.Revokes.Load())
 	}
 	if got, ok := s.store.get(s.test.Issuer); ok {

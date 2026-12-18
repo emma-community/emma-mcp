@@ -225,9 +225,11 @@ func (e *entryKeyring) Delete(string, string) error {
 }
 
 // TestKeyringStore_DeleteIfSession: the entry is deleted only when it holds
-// the session of the sid; another sid, no entry, an entry that cannot be
-// read or a keychain that does not answer delete nothing, and a delete the
-// keychain refuses after the read is that refusal.
+// the session itself (its sid and refresh token); another sid, another
+// refresh token of the same sid (a login inside the same SSO session), no
+// entry, an entry that cannot be read or a keychain that does not answer
+// delete nothing, and a delete the keychain refuses after the read is that
+// refusal.
 func TestKeyringStore_DeleteIfSession(t *testing.T) {
 	const ours = `{"v":2,"sid":"sid-a","refresh_token":"ra"}`
 	refused := errors.New("access denied")
@@ -238,7 +240,11 @@ func TestKeyringStore_DeleteIfSession(t *testing.T) {
 		wantMsg  string // the error, when it is not a sentinel
 		wantHeld bool   // the entry is still there
 	}{
-		{name: "same sid", backend: &entryKeyring{raw: ours, held: true}},
+		{name: "same session", backend: &entryKeyring{raw: ours, held: true}},
+		{
+			name: "same sid, other refresh token", backend: &entryKeyring{raw: `{"v":2,"sid":"sid-a","refresh_token":"rb"}`, held: true},
+			wantErr: ErrOtherLogin, wantHeld: true,
+		},
 		{name: "other sid", backend: &entryKeyring{raw: `{"v":2,"sid":"sid-b","refresh_token":"rb"}`, held: true}, wantErr: ErrOtherLogin, wantHeld: true},
 		{name: "no entry", backend: &entryKeyring{}, wantErr: ErrNotSignedIn},
 		{name: "unreadable entry", backend: &entryKeyring{raw: "{not json", held: true}, wantErr: ErrUnreadable, wantHeld: true},
@@ -255,7 +261,7 @@ func TestKeyringStore_DeleteIfSession(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			raw := tc.backend.raw
 			k := &KeyringStore{backend: tc.backend, timeout: time.Second}
-			err := k.DeleteIfSession(testIssuer, "sid-a")
+			err := k.DeleteIfSession(testIssuer, Session{RefreshToken: "ra", SID: "sid-a"})
 			if !errors.Is(err, tc.wantErr) || (tc.wantErr == nil) != (err == nil) || (tc.wantMsg != "" && err.Error() != tc.wantMsg) {
 				t.Errorf("DeleteIfSession = %v, want %v %q", err, tc.wantErr, tc.wantMsg)
 			}

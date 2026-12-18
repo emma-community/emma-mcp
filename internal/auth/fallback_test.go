@@ -101,7 +101,7 @@ func (k *keyStore) Delete(issuer string) error {
 	return nil
 }
 
-func (k *keyStore) DeleteIfSession(issuer, sid string) error {
+func (k *keyStore) DeleteIfSession(issuer string, s Session) error {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	if err := firstErr(k.err, k.deleteErr); err != nil {
@@ -111,7 +111,7 @@ func (k *keyStore) DeleteIfSession(issuer, sid string) error {
 	switch {
 	case !ok:
 		return ErrNotSignedIn
-	case cur.SID != sid:
+	case cur != s:
 		return ErrOtherLogin
 	}
 	delete(k.m, issuer)
@@ -296,32 +296,28 @@ type goneKeychain struct {
 	Keychain
 }
 
-func (g *goneKeychain) DeleteIfSession(issuer, sid string) error {
-	_ = g.Keychain.DeleteIfSession(issuer, sid)
+func (g *goneKeychain) DeleteIfSession(issuer string, s Session) error {
+	_ = g.Keychain.DeleteIfSession(issuer, s)
 	return ErrNotSignedIn
 }
 
-// racingKeychain is a keychain where another login (another process)
-// saves its session, other, just before the first rollback of ours,
-// whichever delete that rollback calls.
+// racingKeychain is a keychain where another process writes its entry
+// (meanwhile) just before the first rollback of ours, whichever delete that
+// rollback calls.
 type racingKeychain struct {
 	Keychain
-	other Session
-	once  sync.Once
-}
-
-func (r *racingKeychain) race(issuer string) {
-	r.once.Do(func() { _ = r.Save(issuer, r.other) })
+	meanwhile func()
+	once      sync.Once
 }
 
 func (r *racingKeychain) Delete(issuer string) error {
-	r.race(issuer)
+	r.once.Do(r.meanwhile)
 	return r.Keychain.Delete(issuer)
 }
 
-func (r *racingKeychain) DeleteIfSession(issuer, sid string) error {
-	r.race(issuer)
-	return r.Keychain.DeleteIfSession(issuer, sid)
+func (r *racingKeychain) DeleteIfSession(issuer string, s Session) error {
+	r.once.Do(r.meanwhile)
+	return r.Keychain.DeleteIfSession(issuer, s)
 }
 
 // TestFallbackStore_Save: a login goes to the keychain, then removes the
@@ -334,7 +330,7 @@ func (r *racingKeychain) DeleteIfSession(issuer, sid string) error {
 // keychain the login replaces the file entry and warns.
 func TestFallbackStore_Save(t *testing.T) {
 	old, s := Session{RefreshToken: "rf", SID: "file"}, Session{RefreshToken: "rk", SID: "new"}
-	other := Session{RefreshToken: "ro", SID: "other"}
+	other, sameSID := Session{RefreshToken: "ro", SID: "other"}, Session{RefreshToken: "ro", SID: s.SID}
 	locked := errors.New("the keychain gave no answer in 3s (locked?)")
 	const (
 		fileNone  = "none"
@@ -344,11 +340,11 @@ func TestFallbackStore_Save(t *testing.T) {
 	for _, tc := range []struct {
 		name         string
 		file         string
-		keySaveErr   error // the keychain's answer to the login
-		keyDeleteErr error // the keychain's answer to taking the login out again
-		keyGone      bool  // the keychain entry is gone before that (another logout)
-		otherLogin   bool  // another login saves its session to the keychain before that
-		readOnly     bool  // the sign-in directory is read-only from the keychain's answer on
+		keySaveErr   error   // the keychain's answer to the login
+		keyDeleteErr error   // the keychain's answer to taking the login out again
+		keyGone      bool    // the keychain entry is gone before that (another logout)
+		otherLogin   Session // another login saves this session to the keychain before that
+		readOnly     bool    // the sign-in directory is read-only from the keychain's answer on
 		wantErr      error
 		wantMsg      string // the start of the error, {path} the file
 		wantEnd      string // the end of the error
@@ -372,9 +368,14 @@ func TestFallbackStore_Save(t *testing.T) {
 			wantLoad: old, wantKey: s,
 		},
 		{
-			name: "keychain, file entry not removable, another login meanwhile", file: fileOld, readOnly: true, otherLogin: true,
+			name: "keychain, file entry not removable, another login meanwhile", file: fileOld, readOnly: true, otherLogin: other,
 			wantMsg: "the older sign-in in {path} cannot be removed (cannot remove the sign-in file: ", wantEnd: "); the new one was not kept",
 			wantLoad: old, wantKey: other,
+		},
+		{
+			name: "keychain, file entry not removable, another login of the same session meanwhile", file: fileOld, readOnly: true, otherLogin: sameSID,
+			wantMsg: "the older sign-in in {path} cannot be removed (cannot remove the sign-in file: ", wantEnd: "); the new one was not kept",
+			wantLoad: old, wantKey: sameSID,
 		},
 		{
 			name: "keychain, newer file entry", file: fileNewer, wantErr: ErrNewerLogin,
@@ -417,8 +418,8 @@ func TestFallbackStore_Save(t *testing.T) {
 				writeEntry(t, dir, testIssuer, `{"v":3,"issuer":"`+testIssuer+`"}`)
 			}
 			var keychain Keychain = k
-			if tc.otherLogin {
-				keychain = &racingKeychain{Keychain: k, other: other}
+			if tc.otherLogin != (Session{}) {
+				keychain = &racingKeychain{Keychain: k, meanwhile: func() { _ = k.Save(testIssuer, tc.otherLogin) }}
 			}
 			if tc.keyGone {
 				keychain = &goneKeychain{Keychain: k}
@@ -452,6 +453,42 @@ func TestFallbackStore_Save(t *testing.T) {
 			}
 			if want := map[bool]string{true: noFileWarning(path)}[tc.wantWarn]; warn.String() != want {
 				t.Errorf("warned %q, want %q", warn.String(), want)
+			}
+		})
+	}
+}
+
+// TestFallbackStore_SaveForeignKeychainEntry: a login whose file entry
+// stays and whose keychain entry was replaced in between by one this
+// binary cannot read (another emma-mcp, or a damaged entry) says that the
+// new sign-in was not kept, and leaves that entry as it is.
+func TestFallbackStore_SaveForeignKeychainEntry(t *testing.T) {
+	unixOnly(t)
+	old := Session{RefreshToken: "rf", SID: "file"}
+	for _, tc := range []struct{ name, raw string }{
+		{name: "unreadable", raw: "{not json"},
+		{name: "newer", raw: `{"v":3,"sid":"new"}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := NewFileStoreIn(filepath.Join(t.TempDir(), "logins"))
+			if err := f.Save(testIssuer, old); err != nil {
+				t.Fatal(err)
+			}
+			dir := filepath.Dir(f.Path(testIssuer))
+			t.Cleanup(func() { _ = os.Chmod(dir, 0o700) }) //nolint:gosec // a test directory, made read-only and back
+			backend := &entryKeyring{}
+			racing := &racingKeychain{Keychain: &KeyringStore{backend: backend, timeout: time.Second}, meanwhile: func() { backend.raw = tc.raw }}
+			fb := NewFallbackStore(&lockingKeychain{Keychain: racing, dir: dir}, f, &bytes.Buffer{})
+
+			err := fb.Save(testIssuer, Session{RefreshToken: "rk", SID: "new"})
+			if err == nil || !strings.HasSuffix(err.Error(), "); the new one was not kept") {
+				t.Errorf("Save = %v", err)
+			}
+			if !backend.held || backend.raw != tc.raw {
+				t.Errorf("keychain entry held %v, %q", backend.held, backend.raw)
+			}
+			if got, err := fb.Load(testIssuer); err != nil || got != old {
+				t.Errorf("Load = %v, %v", got, err)
 			}
 		})
 	}
