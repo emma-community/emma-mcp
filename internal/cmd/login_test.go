@@ -430,6 +430,9 @@ func TestLogin_SystemBrowser(t *testing.T) {
 	if _, ok := s.store.get(s.test.Issuer); !ok {
 		t.Error("nothing stored")
 	}
+	if !loopbackLine.MatchString(s.stderr.String()) || strings.Contains(s.stderr.String(), "/protocol/openid-connect/auth") {
+		t.Errorf("stderr %q", s.stderr.String())
+	}
 }
 
 // TestOpenBrowser: the opener starts the system command with the URL, and

@@ -31,9 +31,9 @@ type LoginOptions struct {
 }
 
 // Login signs the user in with the authorization code flow and PKCE S256:
-// it listens on a loopback port, sends the browser to the realm's sign-in
-// page, takes the one callback whose state matches, and exchanges its
-// code. The listener is closed when Login returns, whatever the outcome.
+// it listens on a loopback port, serves a page there that offers the ways to
+// sign in (each a link to the realm), takes the one callback whose state
+// matches, and exchanges its code. The listener is closed when Login returns, whatever the outcome.
 func (r Realm) Login(ctx context.Context, o LoginOptions) (Tokens, error) {
 	if o.Timeout == 0 {
 		o.Timeout = DefaultLoginTimeout
@@ -42,17 +42,19 @@ func (r Realm) Login(ctx context.Context, o LoginOptions) (Tokens, error) {
 	if err != nil {
 		return Tokens{}, fmt.Errorf("listening for the sign-in callback: %w", err)
 	}
+	addr := ln.Addr().String()
 	cb := &callback{state: randomState(), result: make(chan callbackResult, 1)}
-	srv := &http.Server{Handler: cb, ReadHeaderTimeout: 10 * time.Second}
+	cfg := r.config(fmt.Sprintf("http://%s/callback", addr))
+	verifier := oauth2.GenerateVerifier()
+	page := newSignInPage(r, cfg, cb.state, verifier)
+	srv := &http.Server{Handler: loopbackHandler(addr, page, cb), ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = srv.Serve(ln) }()
 	// Close, not Shutdown: the callback page is on the wire before its
 	// result is handed over, and a browser's idle preconnect would hold a
 	// Shutdown for seconds.
 	defer func() { _ = srv.Close() }()
 
-	cfg := r.config(fmt.Sprintf("http://%s/callback", ln.Addr()))
-	verifier := oauth2.GenerateVerifier()
-	r.prompt(o, cfg.AuthCodeURL(cb.state, oauth2.S256ChallengeOption(verifier)))
+	r.prompt(o, fmt.Sprintf("http://%s/", addr))
 
 	code, err := cb.wait(ctx, o.Timeout)
 	if err != nil {
@@ -65,7 +67,7 @@ func (r Realm) Login(ctx context.Context, o LoginOptions) (Tokens, error) {
 	return fromToken(t), nil
 }
 
-// prompt prints the sign-in URL and opens it when it can.
+// prompt prints the URL of the loopback sign-in page and opens it when it can.
 func (r Realm) prompt(o LoginOptions, authURL string) {
 	_, _ = fmt.Fprintf(o.Out, "To sign in to emma (%s), open this URL in a browser:\n\n  %s\n\n"+
 		"If the page shows an error, the client %s may not exist on %s.\n", r.Contour.Issuer, authURL, ClientID, r.Contour.Name)
@@ -84,9 +86,27 @@ func randomState() string {
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
-// callback serves the redirect of one login: GET /callback with the
+// loopbackHandler is the loopback server of one login: the sign-in page at
+// GET /, the callback at GET /callback, 404 for anything else. A request
+// whose Host is not host (127.0.0.1:port) is 400: a page of another site
+// cannot reach the server through a DNS name it controls (rebinding).
+func loopbackHandler(host string, page, cb http.Handler) http.Handler {
+	mux := http.NewServeMux()
+	mux.Handle("GET /{$}", page)
+	mux.Handle("GET /callback", cb)
+	mux.HandleFunc("/", http.NotFound)
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.Host != host {
+			http.Error(w, "emma-mcp: this server answers on "+host+" only", http.StatusBadRequest)
+			return
+		}
+		mux.ServeHTTP(w, req)
+	})
+}
+
+// callback serves the redirect of one login (GET /callback) with the
 // login's state, once. A callback with another state is 400 and the login
-// keeps waiting; any other request is 404.
+// keeps waiting; a second one is 404.
 type callback struct {
 	state  string
 	used   atomic.Bool
@@ -100,10 +120,6 @@ type callbackResult struct {
 
 func (c *callback) ServeHTTP(w http.ResponseWriter, req *http.Request) {
 	q := req.URL.Query()
-	if req.URL.Path != "/callback" {
-		http.NotFound(w, req)
-		return
-	}
 	if q.Get("state") != c.state {
 		http.Error(w, "emma-mcp: this answer does not belong to the sign-in in progress (state mismatch)", http.StatusBadRequest)
 		return

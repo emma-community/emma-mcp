@@ -119,14 +119,18 @@ is printed once on stderr when it starts:
 ```sh
 emma-mcp login                  # the current context's (its API URL first), else prod
 emma-mcp login --contour dev    # dev, staging or prod
-emma-mcp login --no-browser     # print the sign-in URL instead of opening it
+emma-mcp login --no-browser     # print the sign-in page URL instead of opening it
 emma-mcp login --config ./cfg.yaml  # that file's current context gives the contour
 emma-mcp logout --contour dev
 ```
 
-`login` opens the emma sign-in page in your browser (the same page as the
-portal, Google sign-in included) and waits up to 5 minutes for it on a
-loopback port (`127.0.0.1`, any free port). The tools then act with your own
+`login` opens a small sign-in page on a loopback port (`127.0.0.1`, any free
+port) in your browser and waits up to 5 minutes there. The page offers
+Google, GitHub, Microsoft, and email and password, as the portal does; your
+choice takes you to the emma sign-in. If you cancel at the provider, reload
+the page and choose again. The page answers only requests for
+`127.0.0.1:<port>`, and `--no-browser` prints its URL (open it in a browser
+on the same machine). The tools then act with your own
 platform role in your company, across all your projects: every tool that acts
 in a project takes a `project` argument, and `emma_projects_list` lists your
 projects. A login started while `stdio` runs is picked up by its next call,

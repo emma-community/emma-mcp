@@ -27,7 +27,7 @@ func testRealm(iss *testutil.Issuer) Realm {
 // callback and keeps what it saw.
 type browser struct {
 	t      *testing.T
-	pick   IdP // the choice it clicks; the zero value is EmailPassword
+	pick   IDP // the choice it clicks; the zero value is EmailPassword
 	mu     sync.Mutex
 	opened string   // the URL it was asked to open
 	urls   []string // every redirect it followed
@@ -101,7 +101,7 @@ func signInLinks(t *testing.T, pageURL string) []testutil.PageLink {
 
 // linkOf is the link of the choice idp: the one whose kc_idp_hint is its
 // alias, or that has none for EmailPassword.
-func linkOf(t *testing.T, links []testutil.PageLink, idp IdP) (string, bool) {
+func linkOf(t *testing.T, links []testutil.PageLink, idp IDP) (string, bool) {
 	t.Helper()
 	for _, l := range links {
 		u, err := url.Parse(l.URL)

@@ -248,7 +248,7 @@ func TestSignInPage_Reload(t *testing.T) {
 	iss := testutil.NewIssuer(t)
 	p := startLogin(t, iss, testRealm(iss))
 	first := signInLinks(t, p.page)
-	for _, idp := range []IdP{Google, GitHub} {
+	for _, idp := range []IDP{Google, GitHub} {
 		link, _ := linkOf(t, first, idp)
 		resp := do(t, http.MethodGet, link, "") // the redirect to the callback is not followed
 		_ = resp.Body.Close()
@@ -272,13 +272,13 @@ func TestLogin_EachChoice(t *testing.T) {
 		t.Run(c.Label, func(t *testing.T) {
 			iss := testutil.NewIssuer(t)
 			b := newBrowser(t)
-			b.pick = c.IdP
+			b.pick = c.IDP
 			tok, err := testRealm(iss).Login(context.Background(), LoginOptions{Open: b.open, Out: &bytes.Buffer{}, Timeout: 10 * time.Second})
 			if err != nil || tok.Refresh == "" {
 				t.Fatalf("Login: %v", err)
 			}
 			q := iss.Local.LastAuthorize()
-			if q.Get("kc_idp_hint") != string(c.IdP) || q.Has("kc_idp_hint") == (c.IdP == EmailPassword) {
+			if q.Get("kc_idp_hint") != string(c.IDP) || q.Has("kc_idp_hint") == (c.IDP == EmailPassword) {
 				t.Errorf("hint at the issuer: %v", q)
 			}
 		})
