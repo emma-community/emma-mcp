@@ -242,6 +242,10 @@ func TestKeyringStore_DeleteIfSession(t *testing.T) {
 	}{
 		{name: "same session", backend: &entryKeyring{raw: ours, held: true}},
 		{
+			name: "other sid, same refresh token", backend: &entryKeyring{raw: `{"v":2,"sid":"sid-b","refresh_token":"ra"}`, held: true},
+			wantErr: ErrOtherLogin, wantHeld: true,
+		},
+		{
 			name: "same sid, other refresh token", backend: &entryKeyring{raw: `{"v":2,"sid":"sid-a","refresh_token":"rb"}`, held: true},
 			wantErr: ErrOtherLogin, wantHeld: true,
 		},

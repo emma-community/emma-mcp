@@ -215,7 +215,9 @@ func TestLogin_LockedKeychain(t *testing.T) {
 // file sign-in stays the one in use, not revoked. A new sign-in inside the
 // SSO session of the file's (the same sid) is not revoked: that would end
 // the file's too. One the keychain cannot take out again stays stored
-// there, so it is not revoked either, and the error says so.
+// there and the error says so, but it is revoked all the same: the
+// decision uses only the sign-ins read before the login, never the state
+// of a keychain that just failed, which may not answer at all.
 func TestLogin_FileNotRemovable(t *testing.T) {
 	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
 		t.Skip("file modes need a unix user other than root")
@@ -224,7 +226,11 @@ func TestLogin_FileNotRemovable(t *testing.T) {
 		{name: "another session", revokes: 1, wantEnd: "); the new one was not kept"},
 		{name: "same session", sameSession: true, wantEnd: "); the new one was not kept"},
 		{
-			name: "keychain keeps the new one", keychainLocked: true, keyKept: true,
+			name: "keychain keeps the new one, revoked", keychainLocked: true, keyKept: true, revokes: 1,
+			wantEnd: "), and the new one cannot be taken out of the keychain: keychain locked",
+		},
+		{
+			name: "keychain locked after the save", lockedAfterSave: true, keyKept: true, revokes: 1,
 			wantEnd: "), and the new one cannot be taken out of the keychain: keychain locked",
 		},
 	} {
@@ -234,12 +240,13 @@ func TestLogin_FileNotRemovable(t *testing.T) {
 
 // fileNotRemovable is a case of TestLogin_FileNotRemovable.
 type fileNotRemovable struct {
-	name           string
-	sameSession    bool  // the new sign-in joins the SSO session of the file's
-	keychainLocked bool  // the keychain cannot take the new sign-in out again
-	revokes        int32 // revocations of the new sign-in
-	wantEnd        string
-	keyKept        bool // the keychain still holds the new sign-in
+	name            string
+	sameSession     bool  // the new sign-in joins the SSO session of the file's
+	keychainLocked  bool  // the keychain cannot take the new sign-in out again
+	lockedAfterSave bool  // every keychain call fails once the new sign-in is saved
+	revokes         int32 // revocations of the new sign-in
+	wantEnd         string
+	keyKept         bool // the keychain still holds the new sign-in
 }
 
 func loginFileNotRemovable(t *testing.T, tc fileNotRemovable) {
@@ -261,6 +268,9 @@ func loginFileNotRemovable(t *testing.T, tc fileNotRemovable) {
 	if tc.keychainLocked {
 		s.store.deleteErr = errors.New("keychain locked")
 	}
+	if tc.lockedAfterSave {
+		s.store.lockAfterSave = errors.New("keychain locked")
+	}
 	b := &browser{}
 	a.Open = b.open
 	a.LoginTimeout = 10 * time.Second
@@ -271,8 +281,8 @@ func loginFileNotRemovable(t *testing.T, tc fileNotRemovable) {
 		!strings.Contains(s.stderr.String(), tc.wantEnd) || s.iss.Local.Revokes.Load() != tc.revokes {
 		t.Errorf("stderr %q, revokes %d", s.stderr.String(), s.iss.Local.Revokes.Load())
 	}
-	if got, ok := s.store.get(s.test.Issuer); ok != tc.keyKept || (ok && (got.SID == sid || !s.iss.Local.Alive(got.SID))) {
-		t.Errorf("the keychain holds %v (%v), alive %v", got, ok, s.iss.Local.Alive(got.SID))
+	if got, ok := s.store.get(s.test.Issuer); ok != tc.keyKept || (ok && got.SID == sid) {
+		t.Errorf("the keychain holds %v (%v)", got, ok)
 	}
 	if !s.iss.Local.Alive(sid) || !a.signedIn(s.test) {
 		t.Errorf("the file sign-in is not the one in use: alive %v", s.iss.Local.Alive(sid))

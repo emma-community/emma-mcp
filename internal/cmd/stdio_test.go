@@ -19,11 +19,14 @@ import (
 )
 
 // memStore is an in-memory keychain; loadErr, saveErr and deleteErr, when
-// set, are what its calls answer instead.
+// set, are what its calls answer instead. lockAfterSave, when set, becomes
+// all three once a save succeeds: a keychain that locks right after a
+// login was written.
 type memStore struct {
 	mu                          sync.Mutex
 	m                           map[string]auth.Session
 	loadErr, saveErr, deleteErr error
+	lockAfterSave               error
 }
 
 func newMemStore() *memStore { return &memStore{m: map[string]auth.Session{}} }
@@ -48,6 +51,9 @@ func (s *memStore) Save(issuer string, v auth.Session) error {
 		return s.saveErr
 	}
 	s.m[issuer] = v
+	if s.lockAfterSave != nil {
+		s.loadErr, s.saveErr, s.deleteErr = s.lockAfterSave, s.lockAfterSave, s.lockAfterSave
+	}
 	return nil
 }
 
