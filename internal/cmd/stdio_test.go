@@ -19,7 +19,8 @@ import (
 )
 
 // memStore is an in-memory keychain; loadErr, saveErr and deleteErr, when
-// set, are what its calls answer instead. lockAfterSave, when set, becomes
+// set, are what its calls answer instead (deleteErr also for taking a
+// login back out: DeleteIfSession, ReplaceIfSession). lockAfterSave, when set, becomes
 // all three once a save succeeds: a keychain that locks right after a
 // login was written.
 type memStore struct {
@@ -88,6 +89,15 @@ func (s *memStore) Delete(issuer string) error {
 }
 
 func (s *memStore) DeleteIfSession(issuer string, v auth.Session) error {
+	return s.ifSession(issuer, v, func() { delete(s.m, issuer) })
+}
+
+func (s *memStore) ReplaceIfSession(issuer string, v, prev auth.Session) error {
+	return s.ifSession(issuer, v, func() { s.m[issuer] = prev })
+}
+
+// ifSession runs op, holding the lock, only when the entry of issuer is v.
+func (s *memStore) ifSession(issuer string, v auth.Session, op func()) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.deleteErr != nil {
@@ -100,7 +110,7 @@ func (s *memStore) DeleteIfSession(issuer string, v auth.Session) error {
 	case cur != v:
 		return auth.ErrOtherLogin
 	}
-	delete(s.m, issuer)
+	op()
 	return nil
 }
 

@@ -148,8 +148,7 @@ func (a *App) currentContext(path string) (config.Settings, error) {
 // login signs the user in and stores the sign-in, in place of the ones
 // stored before, which it then revokes. Nothing is stored when the sign-in
 // fails or its tokens are not usable. A revocation ends the whole Keycloak
-// session, so none takes the sid of the sign-in that stays in use: the new
-// one once it is stored, the one Load returned before when it is not.
+// session: no token is revoked whose sid a sign-in still stored has.
 func (a *App) login(ctx context.Context, tg target, open func(string) error) error {
 	c, s, err := a.resolve(tg)
 	if err != nil {
@@ -176,19 +175,16 @@ func (a *App) login(ctx context.Context, tg target, open func(string) error) err
 		a.revoke(ctx, realm, t.Refresh, "the refused sign-in")
 		return err
 	}
-	inUse, err := store.Load(c.Issuer)
-	joinsInUse := err == nil && inUse.SID == t.SID
 	olds := store.Sessions(c.Issuer)
 	signIn := auth.Session{RefreshToken: t.Refresh, SID: t.SID}
 	if err := store.Save(c.Issuer, signIn); err != nil {
-		// The only sign-in that survives a failed save is the one Load
-		// returned before: revoking a token of its sid would end it. Any
-		// other of t's sid, such as a keychain entry the file hid, which
-		// the save overwrote, is stored nowhere now, so t is revoked. The
-		// store is not read again after the failure: a keychain that just
-		// failed can fail the read too, so a new token the keychain may
-		// still hold is revoked (the next login replaces it).
-		if !joinsInUse {
+		// A failed save leaves the store as it was, so the sign-ins read
+		// before are the ones stored: t is revoked unless it is inside the
+		// SSO session of one of them, which revoking it would end. The store
+		// is not read again after the failure, which a keychain that just
+		// failed may not answer; a keychain that failed to put its entry
+		// back can keep t behind the file entry until the next login.
+		if !endsOneOf(t.SID, olds...) {
 			a.revoke(ctx, realm, t.Refresh, "the sign-in that could not be stored")
 		}
 		return fmt.Errorf("could not store the sign-in: %w", err)

@@ -14,11 +14,11 @@ import (
 // file, else the keychain, whose errors stay its own, but for no keychain
 // at all ([ErrStoreUnavailable]): with no file entry either, nothing is
 // stored, [ErrNotSignedIn]. A login (Save) goes to the keychain, then
-// removes the file entry, and fails when it cannot, taking the new one out
-// of the keychain again (only it: a newer login saved there in between
+// removes the file entry, and fails when it cannot, putting back what the
+// keychain held before (only over it: a newer login saved there in between
 // stays); only a keychain that is not available sends it to
 // the file, with one warning. So a file entry is always the newer login of
-// a login that succeeded.
+// a login that succeeded, and a failed login leaves the store as it was.
 // Both stores can hold a session at once (a login with no D-Bus on a
 // desktop that has a keychain), and only the file's is used while it is
 // there. [FallbackStore.Sessions] lists every readable one, so that a
@@ -72,20 +72,26 @@ func nothingWithoutKeychain(err error) error {
 
 // Save stores a login in the keychain, then removes the older one of the
 // file, which Load would read first: a file entry it cannot remove fails
-// the login, and the new one is removed from the keychain again, so the
-// file's stays the one in use and nothing is left behind it; a keychain
-// that cannot remove it either is named in the error too. A newer login
-// (another process) that replaced the new one in the keychain in between
-// is left as it is. A keychain
+// the login, and the keychain gets back the entry it held before the new
+// one, or loses the new one when it held none, so the store is as it was;
+// a keychain that cannot do that either is named in the error too, and the
+// new one may then stay behind the file entry until the next login. An
+// entry that could not be read before is not put back: the new one is
+// removed. A newer login (another process) that replaced the new one in
+// the keychain in between is left as it is. A keychain
 // that refuses fails the login with the file untouched. With no keychain
 // it writes the file, which replaces the older entry only once the new one
 // is complete (a rename), so a failed write keeps it; and warns, once per
 // store. No failure loses the sign-in Load returned before.
 func (f *FallbackStore) Save(issuer string, s Session) error {
+	takeBack := func() error { return f.keyring.DeleteIfSession(issuer, s) }
+	if prev, err := f.keyring.Load(issuer); err == nil {
+		takeBack = func() error { return f.keyring.ReplaceIfSession(issuer, s, prev) }
+	}
 	kerr := f.keyring.Save(issuer, s)
 	switch {
 	case kerr == nil:
-		return f.dropFileLogin(issuer, s)
+		return f.dropFileLogin(issuer, takeBack)
 	case !errors.Is(kerr, ErrStoreUnavailable):
 		return kerr
 	}
@@ -99,18 +105,18 @@ func (f *FallbackStore) Save(issuer string, s Session) error {
 	return nil
 }
 
-// dropFileLogin removes the file entry of issuer once the login s is in
-// the keychain. When the entry stays, s is taken out of the keychain
-// again, only while the keychain entry is s: a newer login that replaced
-// it there in between, or an entry this binary cannot read, is left as it
-// is. The error says whether s is still kept.
-func (f *FallbackStore) dropFileLogin(issuer string, s Session) error {
+// dropFileLogin removes the file entry of issuer once a login is in the
+// keychain. When the entry stays, takeBack takes the login out of the
+// keychain again, only while the keychain entry is that login: a newer
+// login that replaced it there in between, or an entry this binary cannot
+// read, is left as it is. The error says whether the login is still kept.
+func (f *FallbackStore) dropFileLogin(issuer string, takeBack func() error) error {
 	ferr := f.file.Delete(issuer)
 	if ferr == nil || errors.Is(ferr, ErrNotSignedIn) {
 		return nil
 	}
 	path := f.file.Path(issuer)
-	if kerr := f.keyring.DeleteIfSession(issuer, s); !notKept(kerr) {
+	if kerr := takeBack(); !notKept(kerr) {
 		return fmt.Errorf("the older sign-in in %s cannot be removed (%w), and the new one cannot be taken out of the keychain: %w", path, ferr, kerr)
 	}
 	return fmt.Errorf("the older sign-in in %s cannot be removed (%w); the new one was not kept", path, ferr)

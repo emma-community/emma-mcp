@@ -93,6 +93,10 @@ type Keychain interface {
 	// [ErrOtherLogin] when it is another sign-in, the error of reading it
 	// otherwise. Nothing is deleted then.
 	DeleteIfSession(issuer string, s Session) error
+	// ReplaceIfSession stores prev in place of the session of issuer only
+	// when it is s, with the answers of DeleteIfSession: it puts back the
+	// sign-in s replaced. Nothing is written then.
+	ReplaceIfSession(issuer string, s, prev Session) error
 }
 
 // sessionOf is s as the sessions of a store that answered err: none unless
@@ -213,6 +217,26 @@ func (k *KeyringStore) write(issuer string, s Session) error {
 // compare-and-set: a write by another process between the read and the
 // delete here is not seen.
 func (k *KeyringStore) DeleteIfSession(issuer string, s Session) error {
+	if err := k.holds(issuer, s); err != nil {
+		return err
+	}
+	return k.within(func() error { return k.backend.Delete(keyringService, issuer) })
+}
+
+// ReplaceIfSession writes prev as the session of issuer only when the
+// entry holds s itself, with the answers of DeleteIfSession and the same
+// lack of compare-and-set.
+func (k *KeyringStore) ReplaceIfSession(issuer string, s, prev Session) error {
+	if err := k.holds(issuer, s); err != nil {
+		return err
+	}
+	return k.write(issuer, prev)
+}
+
+// holds is nil when the entry of issuer is s itself, its sid and its
+// refresh token; [ErrOtherLogin] when it is another sign-in, the error of
+// reading it otherwise.
+func (k *KeyringStore) holds(issuer string, s Session) error {
 	stored, err := k.read(issuer)
 	if err != nil {
 		return err
@@ -220,7 +244,7 @@ func (k *KeyringStore) DeleteIfSession(issuer string, s Session) error {
 	if stored != s {
 		return ErrOtherLogin
 	}
-	return k.within(func() error { return k.backend.Delete(keyringService, issuer) })
+	return nil
 }
 
 // Delete removes the session of issuer, an unreadable one included. An
