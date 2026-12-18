@@ -484,11 +484,12 @@ func TestStdioServer_BrokenLogin(t *testing.T) {
 }
 
 // TestApp_Defaults: without test hooks the sign-in is kept in the system
-// keychain and the contours are the real ones.
+// keychain with its file fallback, one store per run (one warning), and
+// the contours are the real ones.
 func TestApp_Defaults(t *testing.T) {
 	a := &App{}
-	if _, ok := a.store().(*auth.KeyringStore); !ok {
-		t.Errorf("store %T", a.store())
+	if _, ok := a.store().(*auth.FallbackStore); !ok || a.store() != a.store() {
+		t.Errorf("store %T, the same each time: %v", a.store(), a.store() == a.store())
 	}
 	if c, err := a.contour("dev"); err != nil || c.Issuer != "https://auth.dev.emma.ms/auth/realms/emma" {
 		t.Errorf("contour dev: %+v %v", c, err)

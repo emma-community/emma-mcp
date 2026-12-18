@@ -146,10 +146,20 @@ without a restart.
   account is the issuer URL). Access tokens live in memory only. macOS uses
   the login keychain; Linux needs a Secret Service (GNOME Keyring, KWallet)
   on D-Bus; Windows uses the Credential Manager. Only macOS has been run
-  against a real keychain so far; CI runs on Linux with a fake one. If the
-  keychain cannot be read (locked, no Secret Service, no answer in 3 s)
-  `stdio` says so on stderr and falls back to the service app of the
-  context, if any.
+  against a real keychain so far; CI runs on Linux with a fake one.
+- **No keychain.** Where there is no system keychain (headless Linux, WSL,
+  containers) or it refuses or gives no answer in 3 s, `emma-mcp login`
+  keeps the sign-in in a file instead, as `gh` and `gcloud` do, and
+  says so once on stderr: one file per contour in
+  `~/Library/Application Support/emma-mcp/logins` on macOS,
+  `$XDG_CONFIG_HOME/emma-mcp/logins` (default `~/.config/emma-mcp/logins`)
+  on Linux, `%AppData%\emma-mcp\logins` on Windows. The file is not
+  encrypted: the directory is `0700` and the file `0600`, readable by your
+  user only (on Windows, through the access rights of your AppData). While
+  the file holds a sign-in it is the one used and refreshed; a later login
+  that reaches the keychain removes it, and `emma-mcp logout` removes both.
+  With neither a keychain nor a file, `stdio` says so on stderr and falls
+  back to the service app of the context, if any.
 - **Bearer tokens.** Requests to the issuer (code exchange, refresh,
   revocation) and calls to the emma API carry plain Bearer tokens; the
   refresh token is not bound to a key. Sign-ins made with a development
