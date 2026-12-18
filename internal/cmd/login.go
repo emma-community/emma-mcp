@@ -28,9 +28,9 @@ func (a *App) loginCmd() *cobra.Command {
 with your platform role, and needs no service app.
 
 The sign-in is for the contour --contour names, else the current context's
-(emma CLI v3 config), else prod. It opens the sign-in page in the browser
-(--no-browser only prints its URL) and waits for it on a loopback port. What
-is kept is the refresh token of the sign-in,
+(emma CLI v3 config), else prod. It opens the contour's portal sign-in
+page in the browser (--no-browser only prints its URL) and waits for the
+answer on a loopback port. What is kept is the refresh token of the sign-in,
 ` + keptIn() + `;
 emma-mcp logout removes it.`,
 		Args: cobra.NoArgs,

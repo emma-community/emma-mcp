@@ -20,36 +20,37 @@ import (
 	"github.com/emma-community/emma-mcp/internal/testutil"
 )
 
-// browser plays the user's browser: it loads the loopback sign-in page,
-// clicks the link of the identity provider pick ("" is email and password),
-// follows the issuer's redirect to the callback and keeps every URL it saw.
+// testPortal is the portal URL of the fake contours: nothing listens there,
+// the test browser never loads it.
+const testPortal = "https://portal.test.emma.ms"
+
+// browser plays the user's browser once the portal has signed the user in:
+// it follows the mcp_next of the sign-in URL to the issuer, follows the
+// issuer's redirect to the callback and keeps every URL it saw.
 type browser struct {
-	pick string
 	mu   sync.Mutex
 	urls []string
 	wg   sync.WaitGroup
 }
 
-// linkFor loads the sign-in page at pageURL and returns the link whose
-// kc_idp_hint is pick.
-func linkFor(pageURL, pick string) (string, error) {
-	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, pageURL, http.NoBody)
-	resp, err := http.DefaultClient.Do(req)
+// nextOf is the authorization request in the sign-in URL u.
+func nextOf(u string) (string, error) {
+	p, err := url.Parse(u)
 	if err != nil {
 		return "", err
 	}
-	defer func() { _ = resp.Body.Close() }()
-	body, _ := io.ReadAll(resp.Body)
-	for _, l := range testutil.PageLinks(string(body)) {
-		if u, err := url.Parse(l.URL); err == nil && u.Query().Get("kc_idp_hint") == pick {
-			return l.URL, nil
-		}
+	if p.Scheme+"://"+p.Host != testPortal || p.Path != "/auth/signin" || len(p.Query()) != 1 || len(p.Query()["mcp_next"]) != 1 {
+		return "", errors.New("not the portal's sign-in URL with the one parameter mcp_next: " + u)
 	}
-	return "", errors.New("no link for " + pick + " on the page " + string(body))
+	return p.Query().Get("mcp_next"), nil
 }
 
 // open is App.Open.
 func (b *browser) open(u string) error {
+	next, err := nextOf(u)
+	if err != nil {
+		return err
+	}
 	b.wg.Add(1)
 	go func() {
 		defer b.wg.Done()
@@ -59,11 +60,7 @@ func (b *browser) open(u string) error {
 			b.mu.Unlock()
 			return nil
 		}}
-		link, err := linkFor(u, b.pick)
-		if err != nil {
-			return
-		}
-		req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, link, http.NoBody)
+		req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, next, http.NoBody)
 		if resp, err := hc.Do(req); err == nil {
 			_, _ = io.Copy(io.Discard, resp.Body)
 			_ = resp.Body.Close()
@@ -362,8 +359,8 @@ func TestLogin_UnreadableReplaced(t *testing.T) {
 	}
 }
 
-// TestLogin_NoBrowser: --no-browser prints the loopback page URL, not the
-// issuer's, and opens nothing; with no callback the wait ends at the timeout,
+// TestLogin_NoBrowser: --no-browser prints the portal sign-in URL and opens
+// nothing; with no callback the wait ends at the timeout,
 // nothing stored.
 func TestLogin_NoBrowser(t *testing.T) {
 	s := newStand(t)
@@ -374,7 +371,7 @@ func TestLogin_NoBrowser(t *testing.T) {
 		t.Fatalf("exit %d", code)
 	}
 	errOut := s.stderr.String()
-	if !loopbackLine.MatchString(errOut) || strings.Contains(errOut, "/protocol/openid-connect/auth") || !strings.Contains(errOut, "50ms") {
+	if !signInLine.MatchString(errOut) || !strings.Contains(errOut, "50ms") {
 		t.Errorf("stderr %q", errOut)
 	}
 	if _, ok := s.store.get(s.test.Issuer); ok {
@@ -382,9 +379,9 @@ func TestLogin_NoBrowser(t *testing.T) {
 	}
 }
 
-// TestLogin_NoBrowserPage: the URL --no-browser prints is the sign-in page of
-// the running login: its link for an identity provider leads through the
-// issuer to the callback, and the login ends signed in.
+// TestLogin_NoBrowserPage: the URL --no-browser prints is the portal's
+// sign-in URL of the running login: its mcp_next leads through the issuer to
+// the callback, and the login ends signed in.
 func TestLogin_NoBrowserPage(t *testing.T) {
 	s := newStand(t)
 	a := s.app()
@@ -393,25 +390,27 @@ func TestLogin_NoBrowserPage(t *testing.T) {
 	go func() { done <- a.Run(t.Context(), []string{"login", "--no-browser"}) }()
 	var page string
 	for deadline := time.Now().Add(10 * time.Second); page == "" && time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
-		if m := loopbackLine.FindStringSubmatch(s.stderr.String()); m != nil {
-			page = m[2]
+		if m := signInLine.FindStringSubmatch(s.stderr.String()); m != nil {
+			page = m[1]
 		}
 	}
 	if page == "" {
 		t.Fatalf("no page URL on stderr: %s", s.stderr.String())
 	}
-	b := &browser{pick: "github"}
-	_ = b.open(page)
+	b := &browser{}
+	if err := b.open(page); err != nil {
+		t.Fatal(err)
+	}
 	if code := <-done; code != 0 {
 		t.Fatalf("exit %d: %s", code, s.stderr.String())
 	}
-	if _, ok := s.store.get(s.test.Issuer); !ok || s.iss.Local.LastAuthorize().Get("kc_idp_hint") != "github" || len(b.codes()) != 1 {
+	if _, ok := s.store.get(s.test.Issuer); !ok || len(b.codes()) != 1 {
 		t.Errorf("stored %v, authorization request %v", ok, s.iss.Local.LastAuthorize())
 	}
 }
 
-// loopbackLine matches the loopback sign-in page URL alone on a line.
-var loopbackLine = regexp.MustCompile(`(?m)(^|\s)(http://127\.0\.0\.1:\d+/)$`)
+// signInLine matches the portal sign-in URL alone on a line.
+var signInLine = regexp.MustCompile(`(?m)^  (` + regexp.QuoteMeta(testPortal) + `/auth/signin\?mcp_next=\S+)$`)
 
 // TestLogin_SystemBrowser: without App.Open, login opens the URL with the
 // system opener (a fake on PATH here).
@@ -423,14 +422,16 @@ func TestLogin_SystemBrowser(t *testing.T) {
 	done := make(chan int, 1)
 	go func() { done <- a.Run(t.Context(), []string{"login"}) }()
 	b := &browser{}
-	_ = b.open(waitFile(t, opened))
+	if err := b.open(waitFile(t, opened)); err != nil {
+		t.Fatal(err)
+	}
 	if code := <-done; code != 0 {
 		t.Fatalf("exit %d: %s", code, s.stderr.String())
 	}
 	if _, ok := s.store.get(s.test.Issuer); !ok {
 		t.Error("nothing stored")
 	}
-	if !loopbackLine.MatchString(s.stderr.String()) || strings.Contains(s.stderr.String(), "/protocol/openid-connect/auth") {
+	if !signInLine.MatchString(s.stderr.String()) {
 		t.Errorf("stderr %q", s.stderr.String())
 	}
 }

@@ -9,11 +9,14 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"strconv"
 	"sync/atomic"
 	"time"
 
 	"golang.org/x/oauth2"
+
+	"github.com/emma-community/emma-mcp/internal/errclass"
 )
 
 // DefaultLoginTimeout is how long a login waits for the browser.
@@ -31,10 +34,17 @@ type LoginOptions struct {
 }
 
 // Login signs the user in with the authorization code flow and PKCE S256:
-// it listens on a loopback port, serves a page there that offers the ways to
-// sign in (each a link to the realm), takes the one callback whose state
-// matches, and exchanges its code. The listener is closed when Login returns, whatever the outcome.
+// it listens on a loopback port, sends the user to the portal's sign-in page
+// carrying the authorization request of the realm (the portal signs the user
+// in, whichever way, and passes on to the request), takes the one callback
+// whose state matches, and exchanges its code. The listener is closed when
+// Login returns, whatever the outcome. A contour without a
+// [Contour.PortalURL] cannot sign in: that is a USAGE error, before anything
+// is opened.
 func (r Realm) Login(ctx context.Context, o LoginOptions) (Tokens, error) {
+	if r.Contour.PortalURL == "" {
+		return Tokens{}, errclass.Usagef("contour %q has no portal URL to sign in at", r.Contour.Name)
+	}
 	if o.Timeout == 0 {
 		o.Timeout = DefaultLoginTimeout
 	}
@@ -46,15 +56,14 @@ func (r Realm) Login(ctx context.Context, o LoginOptions) (Tokens, error) {
 	cb := &callback{state: randomState(), result: make(chan callbackResult, 1)}
 	cfg := r.config(fmt.Sprintf("http://%s/callback", addr))
 	verifier := oauth2.GenerateVerifier()
-	page := newSignInPage(r, cfg, cb.state, verifier)
-	srv := &http.Server{Handler: loopbackHandler(addr, page, cb), ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Handler: loopbackHandler(addr, cb), ReadHeaderTimeout: 10 * time.Second}
 	go func() { _ = srv.Serve(ln) }()
 	// Close, not Shutdown: the callback page is on the wire before its
 	// result is handed over, and a browser's idle preconnect would hold a
 	// Shutdown for seconds.
 	defer func() { _ = srv.Close() }()
 
-	r.prompt(o, fmt.Sprintf("http://%s/", addr))
+	r.prompt(o, r.signInURL(cfg.AuthCodeURL(cb.state, oauth2.S256ChallengeOption(verifier))))
 
 	code, err := cb.wait(ctx, o.Timeout)
 	if err != nil {
@@ -67,12 +76,18 @@ func (r Realm) Login(ctx context.Context, o LoginOptions) (Tokens, error) {
 	return fromToken(t), nil
 }
 
-// prompt prints the URL of the loopback sign-in page and opens it when it can.
-func (r Realm) prompt(o LoginOptions, authURL string) {
+// signInURL is the portal's sign-in page of this contour, which takes the
+// user to authURL (the realm's authorization request) once signed in.
+func (r Realm) signInURL(authURL string) string {
+	return r.Contour.PortalURL + "/auth/signin?" + url.Values{"mcp_next": {authURL}}.Encode()
+}
+
+// prompt prints the sign-in URL and opens it when it can.
+func (r Realm) prompt(o LoginOptions, signInURL string) {
 	_, _ = fmt.Fprintf(o.Out, "To sign in to emma (%s), open this URL in a browser:\n\n  %s\n\n"+
-		"If the page shows an error, the client %s may not exist on %s.\n", r.Contour.Issuer, authURL, ClientID, r.Contour.Name)
+		"If the sign-in ends in an error, the client %s may not be set up on %s.\n", r.Contour.Name, signInURL, ClientID, r.Contour.Issuer)
 	if o.Open != nil {
-		if err := o.Open(authURL); err != nil {
+		if err := o.Open(signInURL); err != nil {
 			_, _ = fmt.Fprintf(o.Out, "Could not open a browser (%v): open the URL above.\n", err)
 		}
 	}
@@ -86,13 +101,12 @@ func randomState() string {
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
-// loopbackHandler is the loopback server of one login: the sign-in page at
-// GET /, the callback at GET /callback, 404 for anything else. A request
-// whose Host is not host (127.0.0.1:port) is 400: a page of another site
-// cannot reach the server through a DNS name it controls (rebinding).
-func loopbackHandler(host string, page, cb http.Handler) http.Handler {
+// loopbackHandler is the loopback server of one login: the callback at
+// GET /callback, 404 for anything else. A request whose Host is not host
+// (127.0.0.1:port) is 400: a page of another site cannot reach the server
+// through a DNS name it controls (rebinding).
+func loopbackHandler(host string, cb http.Handler) http.Handler {
 	mux := http.NewServeMux()
-	mux.Handle("GET /{$}", page)
 	mux.Handle("GET /callback", cb)
 	mux.HandleFunc("/", http.NotFound)
 	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {

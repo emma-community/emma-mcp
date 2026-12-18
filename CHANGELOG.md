@@ -8,6 +8,14 @@ changes.
 
 ## Unreleased
 
+- Behaviour change: `emma-mcp login` signs in on the portal's own sign-in
+  page (`https://portal.emma.ms`, `https://portal.<contour>.emma.ms`: email
+  and password, Google, GitHub, Microsoft) instead of a page served on the
+  loopback port, then goes on to the `emma-mcp-local` authorization request
+  carried in the `mcp_next` parameter. It needs a portal that carries
+  `mcp_next` through the sign-in. The loopback server answers `GET /callback`
+  only. `--no-browser` prints the portal URL.
+
 - Behaviour change: `emma-mcp login` works without a system keychain (headless Linux, WSL,
   containers: no D-Bus session or no Secret Service; an entry too big for
   the platform's keychain): the sign-in is then kept in a file readable by

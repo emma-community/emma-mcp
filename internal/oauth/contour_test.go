@@ -14,14 +14,14 @@ import (
 )
 
 func TestLookupContour(t *testing.T) {
-	for _, tc := range []struct{ name, want, issuer, api string }{
-		{"", "prod", "https://auth.emma.ms/auth/realms/emma", "https://api.emma.ms/external"},
-		{"prod", "prod", "https://auth.emma.ms/auth/realms/emma", "https://api.emma.ms/external"},
-		{"dev", "dev", "https://auth.dev.emma.ms/auth/realms/emma", "https://api.dev.emma.ms/external"},
-		{"staging", "staging", "https://auth.staging.emma.ms/auth/realms/emma", "https://api.staging.emma.ms/external"},
+	for _, tc := range []struct{ name, want, issuer, api, portal string }{
+		{"", "prod", "https://auth.emma.ms/auth/realms/emma", "https://api.emma.ms/external", "https://portal.emma.ms"},
+		{"prod", "prod", "https://auth.emma.ms/auth/realms/emma", "https://api.emma.ms/external", "https://portal.emma.ms"},
+		{"dev", "dev", "https://auth.dev.emma.ms/auth/realms/emma", "https://api.dev.emma.ms/external", "https://portal.dev.emma.ms"},
+		{"staging", "staging", "https://auth.staging.emma.ms/auth/realms/emma", "https://api.staging.emma.ms/external", "https://portal.staging.emma.ms"},
 	} {
 		c, err := LookupContour(tc.name)
-		if err != nil || c != (Contour{Name: tc.want, Issuer: tc.issuer, APIURL: tc.api}) {
+		if err != nil || c != (Contour{Name: tc.want, Issuer: tc.issuer, APIURL: tc.api, PortalURL: tc.portal}) {
 			t.Errorf("LookupContour(%q) = %+v, %v", tc.name, c, err)
 		}
 	}

@@ -36,12 +36,16 @@ const (
 	revokePath = "/protocol/openid-connect/revoke"
 )
 
-// Contour is a standard emma contour: the issuer URL of its Keycloak realm
-// and the base URL of its customer API.
+// Contour is a standard emma contour: the issuer URL of its Keycloak realm,
+// the base URL of its customer API and the base URL of its portal, whose
+// sign-in page a login goes through. A contour that is not a standard one
+// (a test's fake issuer) sets all three itself; without a PortalURL it
+// cannot sign in.
 type Contour struct {
-	Name   string
-	Issuer string
-	APIURL string
+	Name      string
+	Issuer    string
+	APIURL    string
+	PortalURL string
 }
 
 // LookupContour returns the contour called name: dev, staging or prod; ""
@@ -49,10 +53,11 @@ type Contour struct {
 func LookupContour(name string) (Contour, error) {
 	switch name {
 	case "", "prod":
-		return Contour{Name: "prod", Issuer: "https://auth.emma.ms/auth/realms/emma", APIURL: emma.DefaultBaseURL}, nil
+		return Contour{Name: "prod", Issuer: "https://auth.emma.ms/auth/realms/emma", APIURL: emma.DefaultBaseURL,
+			PortalURL: "https://portal.emma.ms"}, nil
 	case "dev", "staging":
 		return Contour{Name: name, Issuer: "https://auth." + name + ".emma.ms/auth/realms/emma",
-			APIURL: "https://api." + name + ".emma.ms/external"}, nil
+			APIURL: "https://api." + name + ".emma.ms/external", PortalURL: "https://portal." + name + ".emma.ms"}, nil
 	}
 	return Contour{}, errclass.Usagef("unknown contour %q (want dev, staging or prod)", name)
 }

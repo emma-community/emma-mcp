@@ -111,8 +111,8 @@ func newStand(t *testing.T) *stand {
 	g.Accept = iss.Local.Issued
 	return &stand{
 		t: t, iss: iss, g: g, store: newMemStore(),
-		test:   oauth.Contour{Name: "test", Issuer: iss.URL(), APIURL: g.BaseURL()},
-		other:  oauth.Contour{Name: "other", Issuer: iss.URL() + "-other", APIURL: g.BaseURL()},
+		test:   oauth.Contour{Name: "test", Issuer: iss.URL(), APIURL: g.BaseURL(), PortalURL: testPortal},
+		other:  oauth.Contour{Name: "other", Issuer: iss.URL() + "-other", APIURL: g.BaseURL(), PortalURL: testPortal},
 		env:    map[string]string{"EMMA_CONFIG": filepath.Join(t.TempDir(), "none.yaml")},
 		stdout: &syncBuffer{}, stderr: &syncBuffer{},
 	}

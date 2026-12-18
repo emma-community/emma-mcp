@@ -14,20 +14,37 @@ import (
 	"github.com/emma-community/emma-mcp/internal/testutil"
 )
 
-// loopbackPage matches the URL of the loopback sign-in page, alone on a line.
-var loopbackPage = regexp.MustCompile(`(?m)(^|\s)http://127\.0\.0\.1:\d+/$`)
+// testPortal is the portal URL of the fake contour: nothing listens there, a
+// test browser never loads it.
+const testPortal = "https://portal.test.emma.ms"
+
+// signInLine matches the sign-in URL of a login, alone on a line.
+var signInLine = regexp.MustCompile(`(?m)^  (\S+)$`)
 
 // testRealm is the realm of the fake issuer.
 func testRealm(iss *testutil.Issuer) Realm {
-	return Realm{Contour: Contour{Name: "test", Issuer: iss.URL()}, HTTP: iss.Client()}
+	return Realm{Contour: Contour{Name: "test", Issuer: iss.URL(), PortalURL: testPortal}, HTTP: iss.Client()}
 }
 
-// browser plays the user's browser: it opens the loopback sign-in page,
-// clicks the link of one choice, follows the issuer's redirect to the
-// callback and keeps what it saw.
+// nextOf is the authorization request a sign-in URL carries: the URL is the
+// portal's /auth/signin and has the one parameter mcp_next.
+func nextOf(t *testing.T, signIn string) string {
+	t.Helper()
+	u, err := url.Parse(signIn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u.Scheme+"://"+u.Host != testPortal || u.Path != "/auth/signin" || len(u.Query()) != 1 || len(u.Query()["mcp_next"]) != 1 {
+		t.Fatalf("sign-in URL %q: want %s/auth/signin with the one parameter mcp_next", signIn, testPortal)
+	}
+	return u.Query().Get("mcp_next")
+}
+
+// browser plays the user's browser: the portal has signed the user in, so it
+// follows the mcp_next of the sign-in URL to the issuer, follows the
+// issuer's redirect to the callback and keeps what it saw.
 type browser struct {
 	t      *testing.T
-	pick   IDP // the choice it clicks; the zero value is EmailPassword
 	mu     sync.Mutex
 	opened string   // the URL it was asked to open
 	urls   []string // every redirect it followed
@@ -37,11 +54,12 @@ type browser struct {
 
 func newBrowser(t *testing.T) *browser { return &browser{t: t, done: make(chan struct{})} }
 
-// open is LoginOptions.Open: the browser loads the page in the background.
+// open is LoginOptions.Open: the browser follows mcp_next in the background.
 func (b *browser) open(u string) error {
 	b.mu.Lock()
 	b.opened = u
 	b.mu.Unlock()
+	next := nextOf(b.t, u)
 	go func() {
 		defer close(b.done)
 		hc := &http.Client{CheckRedirect: func(req *http.Request, _ []*http.Request) error {
@@ -50,11 +68,7 @@ func (b *browser) open(u string) error {
 			b.mu.Unlock()
 			return nil
 		}}
-		link, ok := linkOf(b.t, signInLinks(b.t, u), b.pick)
-		if !ok {
-			return
-		}
-		req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, link, nil)
+		req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, next, nil)
 		resp, err := hc.Do(req)
 		if err != nil {
 			b.t.Errorf("browser: %v", err)
@@ -82,49 +96,11 @@ func (b *browser) code() string {
 	return ""
 }
 
-// signInLinks loads the sign-in page at pageURL and returns its links.
-func signInLinks(t *testing.T, pageURL string) []testutil.PageLink {
-	t.Helper()
-	req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, pageURL, nil)
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Errorf("GET %s: %v", pageURL, err)
-		return nil
-	}
-	defer func() { _ = resp.Body.Close() }()
-	body, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode != http.StatusOK {
-		t.Errorf("GET %s: %d", pageURL, resp.StatusCode)
-	}
-	return testutil.PageLinks(string(body))
-}
-
-// linkOf is the link of the choice idp: the one whose kc_idp_hint is its
-// alias, or that has none for EmailPassword.
-func linkOf(t *testing.T, links []testutil.PageLink, idp IDP) (string, bool) {
-	t.Helper()
-	for _, l := range links {
-		u, err := url.Parse(l.URL)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if u.Query().Get("kc_idp_hint") == string(idp) {
-			return l.URL, true
-		}
-	}
-	t.Errorf("no link for %q among %v", idp, links)
-	return "", false
-}
-
 // callbackURL is the redirect URI and the state of the login whose sign-in
-// page is at pageURL, read from the link of the email choice.
-func callbackURL(t *testing.T, pageURL string) (redirect, state string) {
+// URL is signIn, read from the authorization request it carries.
+func callbackURL(t *testing.T, signIn string) (redirect, state string) {
 	t.Helper()
-	link, ok := linkOf(t, signInLinks(t, pageURL), EmailPassword)
-	if !ok {
-		return "", ""
-	}
-	p, err := url.Parse(link)
+	p, err := url.Parse(nextOf(t, signIn))
 	if err != nil {
 		t.Fatal(err)
 	}

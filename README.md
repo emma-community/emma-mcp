@@ -119,18 +119,23 @@ is printed once on stderr when it starts:
 ```sh
 emma-mcp login                  # the current context's (its API URL first), else prod
 emma-mcp login --contour dev    # dev, staging or prod
-emma-mcp login --no-browser     # print the sign-in page URL instead of opening it
+emma-mcp login --no-browser     # print the portal sign-in URL instead of opening it
 emma-mcp login --config ./cfg.yaml  # that file's current context gives the contour
 emma-mcp logout --contour dev
 ```
 
-`login` opens a small sign-in page on a loopback port (`127.0.0.1`, any free
-port) in your browser and waits up to 5 minutes there. The page offers
-Google, GitHub, Microsoft, and email and password, as the portal does; your
-choice takes you to the emma sign-in. If you cancel at the provider, reload
-the page and choose again. The page answers only requests for
-`127.0.0.1:<port>`, and `--no-browser` prints its URL (open it in a browser
-on the same machine). The tools then act with your own
+`login` opens the sign-in page of the contour's portal, `/auth/signin` with the
+sign-in request in `mcp_next` (`https://portal.emma.ms`, `https://portal.dev.emma.ms`,
+`https://portal.staging.emma.ms`) in your browser, the same page the portal
+itself signs you in with: email and password, Google, GitHub or Microsoft.
+Once you are signed in there, the browser goes on to the emma sign-in of the
+`emma-mcp-local` client and back to a loopback port (`127.0.0.1`, any free
+port), where `login` waits up to 5 minutes. The loopback server answers only
+`GET /callback` for `127.0.0.1:<port>`, and only once for this login's own
+state; `--no-browser` prints the portal URL (open it in a browser on the same
+machine). `login` has no direct link to the realm: it needs a portal that
+carries the request on after the sign-in, and without one times out with
+nothing stored. The tools then act with your own
 platform role in your company, across all your projects: every tool that acts
 in a project takes a `project` argument, and `emma_projects_list` lists your
 projects. A login started while `stdio` runs is picked up by its next call,
@@ -147,7 +152,9 @@ without a restart.
   names it). Dev needs the VPN.
 - **What is kept.** Only the refresh token of the sign-in and its session
   id, in the system keychain: service `emma-mcp`, one entry per contour (the
-  account is the issuer URL). Access tokens live in memory only. macOS uses
+  account is the issuer URL). Access tokens live in memory only. The portal
+  keeps nothing of the sign-in for emma-mcp: it sees only the sign-in URL,
+  and the code goes to the loopback port, where `login` exchanges it. macOS uses
   the login keychain; Linux needs a Secret Service (GNOME Keyring, KWallet)
   on D-Bus; Windows uses the Credential Manager. Only macOS has been run
   against a real keychain so far; CI runs on Linux with a fake one.
