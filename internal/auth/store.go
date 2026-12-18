@@ -37,8 +37,11 @@ var (
 	// ErrOtherLogin: the stored entry is another sign-in (another sid) than
 	// the one a refresh would save over.
 	ErrOtherLogin = errors.New("the stored login is another sign-in")
-	// ErrStoreUnavailable: the store cannot be used on this machine now:
-	// there is no system keychain, it refuses or it does not answer.
+	// ErrStoreUnavailable: there is no system keychain to use on this
+	// machine: no backend (no D-Bus session or no Secret Service on Linux,
+	// an OS go-keyring does not support) or an entry too big for it. A
+	// locked keychain, one that does not answer and any other refusal are
+	// not.
 	ErrStoreUnavailable = errors.New("the system keychain is not available")
 )
 
@@ -200,9 +203,10 @@ func decodeEntry(raw string) (Session, error) {
 }
 
 // within runs op on the keychain, waiting at most the store's timeout; a
-// missing entry is [ErrNotSignedIn]. Any other failure and a timeout mean
-// the keychain cannot be used now: [ErrStoreUnavailable]. After a timeout
-// op still runs to its end in the background; its result is dropped.
+// missing entry is [ErrNotSignedIn], no keychain to use
+// [ErrStoreUnavailable]. A timeout (a locked keychain, a pending prompt)
+// and any other failure are errors of their own. After a timeout op still
+// runs to its end in the background; its result is dropped.
 func (k *KeyringStore) within(op func() error) error {
 	done := make(chan error, 1)
 	go func() { done <- op() }()
@@ -215,20 +219,22 @@ func (k *KeyringStore) within(op func() error) error {
 			return nil
 		case errors.Is(err, keyring.ErrNotFound):
 			return ErrNotSignedIn
+		case noKeychain(err):
+			return &noKeychainError{cause: err}
 		}
-		return &keychainError{text: "the keychain refused: " + err.Error(), cause: err}
+		return fmt.Errorf("the keychain refused: %w", err)
 	case <-timer.C:
-		return &keychainError{text: fmt.Sprintf("the keychain gave no answer in %s (locked?)", k.timeout)}
+		return fmt.Errorf("the keychain gave no answer in %s (locked?)", k.timeout)
 	}
 }
 
-// keychainError is a keychain that refused (cause) or did not answer: it
-// is [ErrStoreUnavailable] and says what happened.
-type keychainError struct {
-	text  string
+// noKeychainError is a keychain error that means there is no keychain to
+// use: it is [ErrStoreUnavailable] and its cause, with the message of any
+// refusal.
+type noKeychainError struct {
 	cause error
 }
 
-func (e *keychainError) Error() string        { return e.text }
-func (e *keychainError) Unwrap() error        { return e.cause }
-func (e *keychainError) Is(target error) bool { return target == ErrStoreUnavailable }
+func (e *noKeychainError) Error() string        { return "the keychain refused: " + e.cause.Error() }
+func (e *noKeychainError) Unwrap() error        { return e.cause }
+func (e *noKeychainError) Is(target error) bool { return target == ErrStoreUnavailable }

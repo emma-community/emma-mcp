@@ -360,14 +360,13 @@ func errName(err error) string {
 }
 
 // TestFallbackStore_RealKeyring is R10 through the real KeyringStore: a
-// keychain that refuses (headless Linux with no Secret Service) is
-// ErrStoreUnavailable, so the login goes to the file.
+// keychain with no backend (go-keyring's unsupported platform; on Linux a
+// missing Secret Service, see TestNoKeychain) is ErrStoreUnavailable, so
+// the login goes to the file. The backend is injected: no global mock.
 func TestFallbackStore_RealKeyring(t *testing.T) {
-	keyring.MockInitWithError(errors.New("org.freedesktop.DBus.Error.ServiceUnknown"))
-	t.Cleanup(keyring.MockInit)
 	f := NewFileStoreIn(t.TempDir())
 	var warn bytes.Buffer
-	fb := NewFallbackStore(NewKeyringStore(), f, &warn)
+	fb := NewFallbackStore(&KeyringStore{backend: &brokenKeyring{err: keyring.ErrUnsupportedPlatform}, timeout: time.Second}, f, &warn)
 	if _, err := fb.Load(testIssuer); !errors.Is(err, ErrStoreUnavailable) {
 		t.Errorf("Load with no keychain and no file: %v", err)
 	}
@@ -378,7 +377,7 @@ func TestFallbackStore_RealKeyring(t *testing.T) {
 	if got, err := fb.Load(testIssuer); err != nil || got != s {
 		t.Errorf("Load = %v, %v", got, err)
 	}
-	want := "emma-mcp: the system keychain is not available (the keychain refused: org.freedesktop.DBus.Error.ServiceUnknown): " +
+	want := "emma-mcp: the system keychain is not available (the keychain refused: " + keyring.ErrUnsupportedPlatform.Error() + "): " +
 		"the sign-in is stored unencrypted in " + f.Path(testIssuer) + ", readable only by your user\n"
 	if warn.String() != want {
 		t.Errorf("warning %q", warn.String())
@@ -388,26 +387,6 @@ func TestFallbackStore_RealKeyring(t *testing.T) {
 	}
 	if err := fb.Delete(testIssuer); !errors.Is(err, ErrNotSignedIn) {
 		t.Errorf("Delete again: %v", err)
-	}
-}
-
-// TestKeyringStore_Unavailable: a keychain that refuses or does not answer
-// is ErrStoreUnavailable, with the same message as before; a missing entry
-// is not.
-func TestKeyringStore_Unavailable(t *testing.T) {
-	keyring.MockInitWithError(errors.New("org.freedesktop.DBus.Error.ServiceUnknown"))
-	t.Cleanup(keyring.MockInit)
-	_, err := NewKeyringStore().Load(testIssuer)
-	if !errors.Is(err, ErrStoreUnavailable) || err.Error() != "the keychain refused: org.freedesktop.DBus.Error.ServiceUnknown" {
-		t.Errorf("refused: %v", err)
-	}
-	k := &KeyringStore{backend: &slowKeyring{delay: time.Second}, timeout: 20 * time.Millisecond}
-	if _, err := k.Load(testIssuer); !errors.Is(err, ErrStoreUnavailable) {
-		t.Errorf("no answer: %v", err)
-	}
-	keyring.MockInit()
-	if _, err := NewKeyringStore().Load(testIssuer); !errors.Is(err, ErrNotSignedIn) || errors.Is(err, ErrStoreUnavailable) {
-		t.Errorf("no entry: %v", err)
 	}
 }
 

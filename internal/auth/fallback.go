@@ -14,7 +14,8 @@ import (
 // file, else the keychain, whose errors stay its own. A login (Save) goes
 // to the keychain and removes the file entry; only a keychain that is not
 // available ([ErrStoreUnavailable]) sends it to the file, with one warning.
-// So a file entry is always the newer login.
+// So a file entry is always the newer login. A login that goes to the file
+// revokes no older keychain sign-in: a machine with no keychain has none.
 type FallbackStore struct {
 	keyring Store
 	file    *FileStore

@@ -55,6 +55,9 @@ type App struct {
 	// [buildinfo.Version] (tests).
 	Version string
 
+	// keyring is the keychain of the default store; nil is the system
+	// keychain. Tests inject theirs here.
+	keyring      auth.Store
 	storeOnce    sync.Once
 	defaultStore auth.Store
 }
@@ -127,7 +130,11 @@ func (a *App) store() auth.Store {
 		return a.Store
 	}
 	a.storeOnce.Do(func() {
-		a.defaultStore = auth.NewFallbackStore(auth.NewKeyringStore(), auth.NewFileStore(), a.Stderr)
+		keyring := a.keyring
+		if keyring == nil {
+			keyring = auth.NewKeyringStore()
+		}
+		a.defaultStore = auth.NewFallbackStore(keyring, auth.NewFileStore(), a.Stderr)
 	})
 	return a.defaultStore
 }

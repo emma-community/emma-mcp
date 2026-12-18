@@ -30,8 +30,9 @@ with your platform role, and needs no service app.
 The sign-in is for the contour --contour names, else the current context's
 (emma CLI v3 config), else prod. It opens the sign-in page in the browser
 (--no-browser only prints its URL) and waits for it on a loopback port. What
-is kept is the refresh token of the sign-in, in the system keychain (service
-emma-mcp, one entry per contour); emma-mcp logout removes it.`,
+is kept is the refresh token of the sign-in,
+` + keptIn() + `;
+emma-mcp logout removes it.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			open := a.Open
@@ -56,7 +57,8 @@ func (a *App) logoutCmd() *cobra.Command {
 		Use:   "logout",
 		Short: "Sign out and forget the stored sign-in",
 		Long: `Sign out of emma: revoke the stored sign-in of the contour (--contour, else
-the current context's, else prod) and remove it from the system keychain.
+the current context's, else prod) and remove it from where it is kept:
+` + keptIn() + `.
 The stored sign-in is removed even when revoking fails.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -66,6 +68,16 @@ The stored sign-in is removed even when revoking fails.`,
 	c.Flags().StringVar(&contour, "contour", "", "dev, staging or prod (default: the current context's, else prod)")
 	c.Flags().StringVar(&configPath, "config", "", "config file of the default contour (default: $EMMA_CONFIG or ~/.emma/v3/config.yaml)")
 	return c
+}
+
+// keptIn says where the sign-in is kept, for the help of login and logout.
+func keptIn() string {
+	dir, err := auth.LoginsDir()
+	if err != nil {
+		dir = "<UserConfigDir>/emma-mcp/logins"
+	}
+	return "in the system keychain (service emma-mcp, one entry per contour), or, on a\n" +
+		"machine with no keychain, in a file readable only by your user\n(" + dir + ")"
 }
 
 // target is what login and logout act on: the --contour and --config
@@ -149,6 +161,8 @@ func (a *App) login(ctx context.Context, tg target, open func(string) error) err
 	case err == nil, errors.Is(err, auth.ErrNotSignedIn), errors.Is(err, auth.ErrUnreadable),
 		errors.Is(err, auth.ErrStoreUnavailable):
 	case errors.Is(err, auth.ErrNewerLogin):
+		return err
+	case errors.As(err, new(*auth.FileReadError)):
 		return err
 	default:
 		return fmt.Errorf("cannot use the system keychain (%w): use a service app instead, set %s and %s",

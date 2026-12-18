@@ -13,20 +13,22 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zalando/go-keyring"
-
 	"github.com/emma-community/emma-mcp/internal/auth"
 	"github.com/emma-community/emma-mcp/internal/testutil"
 )
 
-// TestLogin_NoKeychain is R25 and AC5: on a machine with no keychain
-// (headless Linux, WSL, a container, CI) the default store keeps the
-// sign-in in a 0600 file of the user config directory with one warning per
-// process; stdio uses it; logout removes it, and a second logout says
-// "Not signed in".
-func TestLogin_NoKeychain(t *testing.T) {
-	keyring.MockInitWithError(errors.New("org.freedesktop.DBus.Error.ServiceUnknown: The name org.freedesktop.secrets was not provided by any .service files"))
-	t.Cleanup(keyring.MockInit)
+// keychainErr is an error of the keychain that means there is none:
+// [auth.ErrStoreUnavailable], as the KeyringStore answers on Linux with no
+// Secret Service.
+type keychainErr string
+
+func (e keychainErr) Error() string        { return string(e) }
+func (e keychainErr) Is(target error) bool { return target == auth.ErrStoreUnavailable }
+
+// userConfig points the user config directory at a new temporary one and
+// returns it.
+func userConfig(t *testing.T) string {
+	t.Helper()
 	home := t.TempDir()
 	for _, k := range []string{"HOME", "XDG_CONFIG_HOME", "AppData", "home"} {
 		t.Setenv(k, home)
@@ -35,14 +37,36 @@ func TestLogin_NoKeychain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s := newStand(t)
-	sum := sha256.Sum256([]byte(s.test.Issuer))
-	dir := filepath.Join(cfg, "emma-mcp", "logins")
-	path := filepath.Join(dir, hex.EncodeToString(sum[:])+".json")
+	return cfg
+}
 
-	b := &browser{}
+// defaultStore is an App with the default store (the keychain, else the
+// sign-in file) in a temporary user config directory; s.store plays the
+// keychain, injected: no global go-keyring mock. It returns the App and
+// the sign-in file of contour "test".
+func (s *stand) defaultStore() (*App, string) {
+	s.t.Helper()
+	cfg := userConfig(s.t)
+	sum := sha256.Sum256([]byte(s.test.Issuer))
 	a := s.app()
 	a.Store = nil
+	a.keyring = s.store
+	return a, filepath.Join(cfg, "emma-mcp", "logins", hex.EncodeToString(sum[:])+".json")
+}
+
+// TestLogin_NoKeychain is R25 and AC5: on a machine with no keychain
+// (headless Linux, WSL, a container, CI) the default store keeps the
+// sign-in in a 0600 file of the user config directory with one warning per
+// process; stdio uses it; logout removes it, and a second logout says
+// "Not signed in".
+func TestLogin_NoKeychain(t *testing.T) {
+	s := newStand(t)
+	a, path := s.defaultStore()
+	dir := filepath.Dir(path)
+	none := keychainErr("the keychain refused: The name org.freedesktop.secrets was not provided by any .service files")
+	s.store.loadErr, s.store.saveErr, s.store.deleteErr = none, none, none
+
+	b := &browser{}
 	a.Open = b.open
 	a.LoginTimeout = 10 * time.Second
 	for range 2 {
@@ -69,8 +93,7 @@ func TestLogin_NoKeychain(t *testing.T) {
 			t.Errorf("modes: file %v, directory %v", fi.Mode().Perm(), di.Mode().Perm())
 		}
 	}
-	warning := "emma-mcp: the system keychain is not available (the keychain refused: org.freedesktop.DBus.Error.ServiceUnknown: " +
-		"The name org.freedesktop.secrets was not provided by any .service files): the sign-in is stored unencrypted in " +
+	warning := "emma-mcp: the system keychain is not available (" + string(none) + "): the sign-in is stored unencrypted in " +
 		path + ", readable only by your user\n"
 	if strings.Count(s.stderr.String(), warning) != 1 || strings.Count(s.stderr.String(), "keychain") != strings.Count(warning, "keychain") {
 		t.Errorf("stderr %q, want the warning once", s.stderr.String())
@@ -151,4 +174,123 @@ func TestLogin_StoreUnavailable(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestLogin_LockedKeychain: a keychain that is there but locked (no answer
+// in time, a pending prompt) is not "no keychain": login, its Save and
+// logout fail as before, nothing goes to the plain-text file, and logout
+// never says "Not signed in" while a sign-in stays in the keychain.
+func TestLogin_LockedKeychain(t *testing.T) {
+	locked := errors.New("the keychain gave no answer in 3s (locked?)")
+	noFile := func(t *testing.T, s *stand, path string) {
+		t.Helper()
+		if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) || strings.Contains(s.stderr.String(), "unencrypted") {
+			t.Errorf("file %v, stderr %q", err, s.stderr.String())
+		}
+	}
+	t.Run("login", func(t *testing.T) {
+		s := newStand(t)
+		a, path := s.defaultStore()
+		s.store.loadErr = locked
+		b := &browser{}
+		a.Open = b.open
+		if code := a.Run(t.Context(), []string{"login", "--contour", "test"}); code != 1 {
+			t.Fatalf("exit %d", code)
+		}
+		if want := "cannot use the system keychain (" + locked.Error() + "): use a service app instead"; !strings.Contains(s.stderr.String(), want) ||
+			s.iss.Local.CodeGrants.Load() != 0 || s.iss.Local.Revokes.Load() != 0 {
+			t.Errorf("stderr %q, code grants %d, revokes %d", s.stderr.String(), s.iss.Local.CodeGrants.Load(), s.iss.Local.Revokes.Load())
+		}
+		noFile(t, s, path)
+	})
+	t.Run("login save", func(t *testing.T) {
+		s := newStand(t)
+		a, path := s.defaultStore()
+		s.store.saveErr = locked
+		b := &browser{}
+		a.Open = b.open
+		a.LoginTimeout = 10 * time.Second
+		if code := a.Run(t.Context(), []string{"login", "--contour", "test"}); code != 1 {
+			t.Fatalf("exit %d", code)
+		}
+		if !strings.Contains(s.stderr.String(), "could not store the sign-in: "+locked.Error()) || s.iss.Local.Revokes.Load() != 1 {
+			t.Errorf("stderr %q, revokes %d", s.stderr.String(), s.iss.Local.Revokes.Load())
+		}
+		noFile(t, s, path)
+	})
+	for _, tt := range []struct {
+		name, want    string
+		load, deleted error
+		revokes       int32
+	}{
+		{name: "logout", want: locked.Error(), load: locked},
+		{name: "logout delete", want: "could not remove the stored sign-in: " + locked.Error(), deleted: locked, revokes: 1},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			s := newStand(t)
+			a, path := s.defaultStore()
+			s.signIn()
+			s.store.loadErr, s.store.deleteErr = tt.load, tt.deleted
+			if code := a.Run(t.Context(), []string{"logout", "--contour", "test"}); code != 1 {
+				t.Fatalf("exit %d: %s", code, s.stdout.String())
+			}
+			if !strings.Contains(s.stderr.String(), tt.want) || s.stdout.String() != "" || s.iss.Local.Revokes.Load() != tt.revokes {
+				t.Errorf("stdout %q, stderr %q, revokes %d", s.stdout.String(), s.stderr.String(), s.iss.Local.Revokes.Load())
+			}
+			if _, ok := s.store.get(s.test.Issuer); !ok {
+				t.Error("the keychain entry is gone")
+			}
+			noFile(t, s, path)
+		})
+	}
+}
+
+// TestLogin_FileUnreadable: a sign-in file that cannot be read is named as
+// such, not as a keychain problem; login and logout stop on it.
+func TestLogin_FileUnreadable(t *testing.T) {
+	s := newStand(t)
+	a, path := s.defaultStore()
+	if err := os.MkdirAll(path, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	b := &browser{}
+	a.Open = b.open
+	want := "cannot read the stored sign-in (" + path + "): "
+	for _, cmd := range []string{"login", "logout"} {
+		before := len(s.stderr.String())
+		if code := a.Run(t.Context(), []string{cmd, "--contour", "test"}); code != 1 {
+			t.Fatalf("%s: exit %d", cmd, code)
+		}
+		if got := s.stderr.String()[before:]; !strings.Contains(got, want) || strings.Contains(got, "keychain") {
+			t.Errorf("%s: stderr %q, want %q", cmd, got, want)
+		}
+	}
+	if s.iss.Local.CodeGrants.Load() != 0 || s.stdout.String() != "" {
+		t.Errorf("code grants %d, stdout %q", s.iss.Local.CodeGrants.Load(), s.stdout.String())
+	}
+}
+
+// TestLogin_HelpNamesTheStore: the login and logout help say where the
+// sign-in is kept: the keychain, or the file of the user config directory;
+// with no user config directory, its placeholder.
+func TestLogin_HelpNamesTheStore(t *testing.T) {
+	oneLine := func(s string) string { return strings.Join(strings.Fields(s), " ") }
+	where := func(dir string) string {
+		return oneLine("in the system keychain (service emma-mcp, one entry per contour), or, on a machine with no keychain, " +
+			"in a file readable only by your user (" + dir + ")")
+	}
+	check := func(dir string) {
+		t.Helper()
+		a := &App{}
+		for name, long := range map[string]string{"login": a.loginCmd().Long, "logout": a.logoutCmd().Long} {
+			if !strings.Contains(oneLine(long), where(dir)) {
+				t.Errorf("%s help %q, want %q", name, oneLine(long), where(dir))
+			}
+		}
+	}
+	check(filepath.Join(userConfig(t), "emma-mcp", "logins"))
+	for _, k := range []string{"HOME", "XDG_CONFIG_HOME", "AppData", "home"} {
+		t.Setenv(k, "")
+	}
+	check("<UserConfigDir>/emma-mcp/logins")
 }

@@ -297,7 +297,8 @@ func TestFileStore_IOErrors(t *testing.T) {
 	if err := os.Chmod(fileOf(locked, testIssuer), 0); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.Load(testIssuer); err == nil || !strings.HasPrefix(err.Error(), "cannot read the sign-in file: ") ||
+	if _, err := f.Load(testIssuer); !errors.As(err, new(*FileReadError)) ||
+		!strings.HasPrefix(err.Error(), "cannot read the stored sign-in ("+fileOf(locked, testIssuer)+"): ") ||
 		errors.Is(err, ErrNotSignedIn) || errors.Is(err, ErrUnreadable) {
 		t.Errorf("Load of a file it cannot read: %v", err)
 	}

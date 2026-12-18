@@ -28,11 +28,21 @@ type FileStore struct {
 // NewFileStore returns the store in the user config directory
 // ([os.UserConfigDir]).
 func NewFileStore() *FileStore {
+	dir, err := LoginsDir()
+	if err != nil {
+		return &FileStore{dirErr: err}
+	}
+	return NewFileStoreIn(dir)
+}
+
+// LoginsDir is the directory of the sign-in files:
+// <UserConfigDir>/emma-mcp/logins.
+func LoginsDir() (string, error) {
 	cfg, err := os.UserConfigDir()
 	if err != nil {
-		return &FileStore{dirErr: fmt.Errorf("no user config directory for the sign-in file: %w", err)}
+		return "", fmt.Errorf("no user config directory for the sign-in file: %w", err)
 	}
-	return NewFileStoreIn(filepath.Join(cfg, "emma-mcp", "logins"))
+	return filepath.Join(cfg, "emma-mcp", "logins"), nil
 }
 
 // NewFileStoreIn returns the store in dir.
@@ -43,6 +53,20 @@ func (f *FileStore) Path(issuer string) string {
 	sum := sha256.Sum256([]byte(issuer))
 	return filepath.Join(f.dir, hex.EncodeToString(sum[:])+".json")
 }
+
+// FileReadError is a sign-in file that is there but cannot be read (its
+// mode, a directory in its place, an I/O error): not [ErrNotSignedIn] or
+// [ErrUnreadable].
+type FileReadError struct {
+	Path string
+	Err  error
+}
+
+func (e *FileReadError) Error() string {
+	return "cannot read the stored sign-in (" + e.Path + "): " + e.Err.Error()
+}
+
+func (e *FileReadError) Unwrap() error { return e.Err }
 
 // fileEntry is the stored form of a [Session] in a file: the keychain
 // entry and the issuer it belongs to.
@@ -103,7 +127,7 @@ func (f *FileStore) read(issuer string) (Session, error) {
 	case errors.Is(err, fs.ErrNotExist):
 		return Session{}, ErrNotSignedIn
 	case err != nil:
-		return Session{}, fmt.Errorf("cannot read the sign-in file: %w", err)
+		return Session{}, &FileReadError{Path: f.Path(issuer), Err: err}
 	}
 	s, err := decodeEntry(string(raw))
 	if err != nil {
