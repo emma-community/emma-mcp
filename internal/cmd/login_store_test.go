@@ -233,6 +233,7 @@ func TestLogin_FileNotRemovable(t *testing.T) {
 		{name: "keychain keeps the new one, revoked", keychainLocked: true, revokes: 1, wantEnd: stillKept, keychain: holdsNew},
 		{name: "keychain locked after the save", lockedAfterSave: true, revokes: 1, wantEnd: stillKept, keychain: holdsNew},
 		{name: "behind the file, another session", hidden: true, revokes: 1, wantEnd: notKept, keychain: holdsHidden},
+		{name: "joins the file's session, a keychain sign-in behind it", hidden: true, joins: fileSession, wantEnd: notKept, keychain: holdsHidden},
 		{name: "joins the keychain sign-in behind the file", hidden: true, joins: hiddenSession, wantEnd: notKept, keychain: holdsHidden},
 		{
 			name: "joins the keychain sign-in behind the file, keychain refuses", hidden: true, joins: hiddenSession, keychainRefuses: true,

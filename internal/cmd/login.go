@@ -178,7 +178,8 @@ func (a *App) login(ctx context.Context, tg target, open func(string) error) err
 	olds := store.Sessions(c.Issuer)
 	signIn := auth.Session{RefreshToken: t.Refresh, SID: t.SID}
 	if err := store.Save(c.Issuer, signIn); err != nil {
-		// A failed save leaves the store as it was, so the sign-ins read
+		// A failed save leaves the store as it was (unless a keychain write
+		// that timed out lands later), so the sign-ins read
 		// before are the ones stored: t is revoked unless it is inside the
 		// SSO session of one of them, which revoking it would end. The store
 		// is not read again after the failure, which a keychain that just

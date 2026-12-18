@@ -18,7 +18,8 @@ import (
 // keychain held before (only over it: a newer login saved there in between
 // stays); only a keychain that is not available sends it to
 // the file, with one warning. So a file entry is always the newer login of
-// a login that succeeded, and a failed login leaves the store as it was.
+// a login that succeeded, and a failed login leaves the store as it was,
+// unless a keychain write that timed out still lands later.
 // Both stores can hold a session at once (a login with no D-Bus on a
 // desktop that has a keychain), and only the file's is used while it is
 // there. [FallbackStore.Sessions] lists every readable one, so that a
