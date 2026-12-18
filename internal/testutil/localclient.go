@@ -66,6 +66,9 @@ type TokenShape struct {
 	RefreshTyp string
 	// NoSID leaves sid out of the refresh token.
 	NoSID bool
+	// SID is the session the next code grants join: a login inside the SSO
+	// session of an earlier one, which keeps its sid. Empty is a new session.
+	SID string
 	// Omit leaves this claim out of the access token: uid, email or
 	// companyGlobalId.
 	Omit string
@@ -196,7 +199,10 @@ func (l *LocalClient) token(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_grant", "error_description": "Code not valid"})
 			return
 		}
-		sid = uuid.NewString()
+		sid = l.shape.SID
+		if sid == "" {
+			sid = uuid.NewString()
+		}
 		l.alive[sid] = true
 		l.CodeGrants.Add(1)
 	default:

@@ -248,6 +248,34 @@ func TestKeyringStore_Refused(t *testing.T) {
 
 func second[T any](_ T, err error) error { return err }
 
+// TestKeyringStore_Sessions: the one session the keychain holds, none when
+// there is no entry, an unreadable one (version 1) or a keychain that
+// refuses.
+func TestKeyringStore_Sessions(t *testing.T) {
+	mockKeyring(t)
+	k := NewKeyringStore()
+	if got := k.Sessions(testIssuer); len(got) != 0 {
+		t.Errorf("no entry: %v", got)
+	}
+	s := Session{RefreshToken: "r", SID: "sid-1"}
+	if err := k.Save(testIssuer, s); err != nil {
+		t.Fatal(err)
+	}
+	if got := k.Sessions(testIssuer); len(got) != 1 || got[0] != s {
+		t.Errorf("Sessions = %v, want %v", got, s)
+	}
+	if err := keyring.Set("emma-mcp", testIssuer, `{"v":1,"sid":"x","refresh_token":"y"}`); err != nil {
+		t.Fatal(err)
+	}
+	if got := k.Sessions(testIssuer); len(got) != 0 {
+		t.Errorf("version 1 entry: %v", got)
+	}
+	keyring.MockInitWithError(errors.New("org.freedesktop.DBus.Error.ServiceUnknown"))
+	if got := k.Sessions(testIssuer); len(got) != 0 {
+		t.Errorf("refusing keychain: %v", got)
+	}
+}
+
 // slowKeyring answers after delay; setErr fails every Set.
 type slowKeyring struct {
 	delay  time.Duration

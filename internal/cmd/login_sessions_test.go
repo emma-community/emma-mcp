@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/emma-community/emma-mcp/internal/auth"
+	"github.com/emma-community/emma-mcp/internal/testutil"
 )
 
 // twoSessions leaves the stand with two live sign-ins of contour "test": a
@@ -123,5 +124,36 @@ func TestLogout_UnreadableFileKeychainSession(t *testing.T) {
 				t.Errorf("sign-in file: %v", err)
 			}
 		})
+	}
+}
+
+// TestLogin_SameSessionNotRevoked: a login inside the SSO session of the
+// stored one (the same sid, a new refresh token) replaces the stored
+// sign-in and revokes nothing: revoking the old refresh token would end the
+// session the new one belongs to.
+func TestLogin_SameSessionNotRevoked(t *testing.T) {
+	s := newStand(t)
+	a, _ := s.defaultStore()
+	a.Open = (&browser{}).open
+	a.LoginTimeout = 10 * time.Second
+	login := func() {
+		t.Helper()
+		if code := a.Run(t.Context(), []string{"login", "--contour", "test"}); code != 0 {
+			t.Fatalf("login: exit %d: %s", code, s.stderr.String())
+		}
+	}
+	login()
+	first, ok := s.store.get(s.test.Issuer)
+	if !ok {
+		t.Fatal("no first sign-in")
+	}
+	s.iss.Local.Shape(testutil.TokenShape{SID: first.SID})
+	login()
+	now, ok := s.store.get(s.test.Issuer)
+	if !ok || now.SID != first.SID || now.RefreshToken == first.RefreshToken {
+		t.Errorf("stored %q (stored %v), want sid %q with a new refresh token", now.SID, ok, first.SID)
+	}
+	if !s.iss.Local.Alive(first.SID) || s.iss.Local.Revokes.Load() != 0 {
+		t.Errorf("session alive %v, revokes %d", s.iss.Local.Alive(first.SID), s.iss.Local.Revokes.Load())
 	}
 }
