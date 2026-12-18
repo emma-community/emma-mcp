@@ -110,7 +110,7 @@ func TestNoKeychain(t *testing.T) {
 // which is not; a missing entry is ErrNotSignedIn. The messages are the
 // ones of before.
 func TestKeyringStore_Unavailable(t *testing.T) {
-	var missing error = keyring.ErrUnsupportedPlatform
+	missing := keyring.ErrUnsupportedPlatform
 	switch thisKeychain {
 	case secretServiceKeychain:
 		missing = serviceUnknown

@@ -259,3 +259,19 @@ func TestLogin_HelpNamesTheStore(t *testing.T) {
 	}
 	check("<UserConfigDir>/emma-mcp/logins")
 }
+
+// TestLogout_UnreadableGoneBeforeDelete: an unreadable entry that another
+// logout removes before this one gets to it ends in "Not signed in".
+func TestLogout_UnreadableGoneBeforeDelete(t *testing.T) {
+	s := newStand(t)
+	s.store.loadErr = auth.ErrUnreadable
+	if code := s.app().Run(t.Context(), []string{"logout"}); code != 0 {
+		t.Fatalf("exit %d: %s", code, s.stderr.String())
+	}
+	if want := "Not signed in to " + s.test.Issuer + "\n"; s.stdout.String() != want || s.stderr.String() != "" {
+		t.Errorf("stdout %q, stderr %q", s.stdout.String(), s.stderr.String())
+	}
+	if r := s.iss.Local.Revokes.Load(); r != 0 {
+		t.Errorf("revokes %d", r)
+	}
+}
