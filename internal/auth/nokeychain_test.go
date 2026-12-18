@@ -41,8 +41,10 @@ func (b *brokenKeyring) Delete(string, string) error { return b.err }
 // The errors of a Linux machine with no Secret Service (go-keyring through
 // godbus) and of one whose Secret Service is there but locked.
 var (
-	serviceUnknown = dbus.NewError("org.freedesktop.DBus.Error.ServiceUnknown",
-		[]any{"The name org.freedesktop.secrets was not provided by any .service files"})
+	// go-keyring returns this dbus.Error by value (seen on Debian with a
+	// session bus and no Secret Service, see U3b-linux-probe.log).
+	serviceUnknown = dbus.Error{Name: "org.freedesktop.DBus.Error.ServiceUnknown",
+		Body: []any{"The name org.freedesktop.secrets was not provided by any .service files"}}
 	errNoUnlock = errors.New("failed to unlock correct collection '/org/freedesktop/secrets/aliases/default'")
 )
 
@@ -63,7 +65,8 @@ func TestNoKeychain(t *testing.T) {
 		{name: "unsupported platform", err: keyring.ErrUnsupportedPlatform, secretService: true, elsewhere: true},
 		{name: "entry too big", err: fmt.Errorf("set: %w", keyring.ErrSetDataTooBig), secretService: true, elsewhere: true},
 		{name: "no Secret Service", err: serviceUnknown, secretService: true},
-		{name: "no Secret Service, wrapped", err: fmt.Errorf("open: %w", *serviceUnknown), secretService: true},
+		{name: "no Secret Service, wrapped", err: fmt.Errorf("open: %w", serviceUnknown), secretService: true},
+		{name: "no Secret Service, pointer", err: dbus.NewError(serviceUnknown.Name, serviceUnknown.Body), secretService: true},
 		{name: "name has no owner", err: dbus.Error{Name: "org.freedesktop.DBus.Error.NameHasNoOwner"}, secretService: true},
 		{name: "activation failed", err: dbus.NewError("org.freedesktop.DBus.Error.Spawn.ChildExited", nil), secretService: true},
 		{name: "no dbus-launch", err: &exec.Error{Name: "dbus-launch", Err: exec.ErrNotFound}, secretService: true},
