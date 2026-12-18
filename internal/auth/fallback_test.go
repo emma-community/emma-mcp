@@ -259,132 +259,119 @@ func TestFallbackStore_Sessions(t *testing.T) {
 	}
 }
 
-// TestFallbackStore_KeychainReplacesFile: a login stored in the keychain
-// removes the file's older login, with no warning; a file it cannot
-// remove fails the login, which would otherwise stay hidden behind it.
-func TestFallbackStore_KeychainReplacesFile(t *testing.T) {
-	fb, k, f, warn := fallback(t)
-	if err := f.Save(testIssuer, Session{RefreshToken: "rf", SID: "file"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := fb.Save(testIssuer, Session{RefreshToken: "rk", SID: "keychain"}); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(f.Path(testIssuer)); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("the file login is still there: %v", err)
-	}
-	if got, err := fb.Load(testIssuer); err != nil || got.SID != "keychain" {
-		t.Errorf("Load = %v, %v", got, err)
-	}
-	if got, _ := k.get(testIssuer); got.SID != "keychain" {
-		t.Errorf("keychain holds %v", got)
-	}
-	if err := fb.Save(testIssuer, Session{RefreshToken: "rk2", SID: "keychain2"}); err != nil {
-		t.Errorf("Save with no file: %v", err)
-	}
-	if warn.Len() != 0 {
-		t.Errorf("warned %q", warn.String())
-	}
-
-	writeEntry(t, filepath.Dir(f.Path(testIssuer)), testIssuer, `{"v":3,"issuer":"`+testIssuer+`"}`)
-	err := fb.Save(testIssuer, Session{RefreshToken: "rk3", SID: "keychain3"})
-	if want := "the sign-in already stored in " + f.Path(testIssuer) + " cannot be removed: "; !errors.Is(err, ErrNewerLogin) ||
-		!strings.HasPrefix(err.Error(), want) {
-		t.Errorf("Save over a newer file: %v, want %q", err, want)
-	}
-	if got, _ := k.get(testIssuer); got.SID != "keychain2" || k.saves != 2 {
-		t.Errorf("keychain holds %v after %d saves: the login was written behind the file", got, k.saves)
-	}
-}
-
-// TestFallbackStore_FileNotRemovable: a file entry that cannot be removed
-// (its directory read-only) fails the login before the keychain is
-// written: no keychain entry stays hidden behind the file.
-func TestFallbackStore_FileNotRemovable(t *testing.T) {
-	unixOnly(t)
-	fb, k, f, warn := fallback(t)
-	old := Session{RefreshToken: "rf", SID: "file"}
-	if err := f.Save(testIssuer, old); err != nil {
-		t.Fatal(err)
-	}
-	dir := filepath.Dir(f.Path(testIssuer))
-	if err := os.Chmod(dir, 0o500); err != nil { //nolint:gosec // a test directory, made read-only and back
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) }) //nolint:gosec // a test directory, made read-only and back
-	err := fb.Save(testIssuer, Session{RefreshToken: "rk", SID: "keychain"})
-	if want := "the sign-in already stored in " + f.Path(testIssuer) + " cannot be removed: "; err == nil || !strings.HasPrefix(err.Error(), want) {
-		t.Errorf("Save: %v, want %q", err, want)
-	}
-	if _, ok := k.get(testIssuer); ok || k.saves != 0 || warn.Len() != 0 {
-		t.Errorf("keychain written (%v, %d saves), warned %q", ok, k.saves, warn.String())
-	}
-	if got, err := fb.Load(testIssuer); err != nil || got != old {
-		t.Errorf("Load = %v, %v", got, err)
-	}
-}
-
-// TestFallbackStore_KeychainRefusesOverFile: the file entry is removed
-// before the keychain is written; a keychain that then refuses (locked)
-// fails the login and puts the file entry back, so a failed login loses
-// no sign-in. With no keychain the new login replaces the file entry.
-func TestFallbackStore_KeychainRefusesOverFile(t *testing.T) {
-	fb, k, f, warn := fallback(t)
-	old := Session{RefreshToken: "rf", SID: "file"}
-	if err := f.Save(testIssuer, old); err != nil {
-		t.Fatal(err)
-	}
-	locked := errors.New("the keychain gave no answer in 3s (locked?)")
-	k.saveErr = locked
-	if err := fb.Save(testIssuer, Session{RefreshToken: "rk", SID: "keychain"}); err != locked { //nolint:errorlint // the keychain's own error, not wrapped
-		t.Errorf("Save: %v", err)
-	}
-	if got, err := f.Load(testIssuer); err != nil || got != old || warn.Len() != 0 {
-		t.Errorf("file holds %v, %v; warned %q", got, err, warn.String())
-	}
-	k.saveErr = noDBus
-	s := Session{RefreshToken: "rn", SID: "new"}
-	if err := fb.Save(testIssuer, s); err != nil {
-		t.Fatal(err)
-	}
-	if got, err := f.Load(testIssuer); err != nil || got != s {
-		t.Errorf("file holds %v, %v", got, err)
-	}
-}
-
-// lockingKeychain is a keychain that refuses a login and, in that very
-// moment, leaves the sign-in directory read-only.
+// lockingKeychain is a keychain whose Save, in that very moment, leaves
+// the sign-in directory read-only: from then on a file there can be
+// neither written nor removed.
 type lockingKeychain struct {
 	Store
 	dir string
-	err error
 }
 
-func (l *lockingKeychain) Save(string, Session) error {
+func (l *lockingKeychain) Save(issuer string, s Session) error {
+	err := l.Store.Save(issuer, s)
 	_ = os.Chmod(l.dir, 0o500) //nolint:gosec // a test directory, made read-only and back
-	return l.err
+	return err
 }
 
-// TestFallbackStore_OldLoginNotPutBack: a keychain that refuses after the
-// file entry was removed, with a file that can then not be written, names
-// both: the keychain's refusal and the previous sign-in lost.
-func TestFallbackStore_OldLoginNotPutBack(t *testing.T) {
-	unixOnly(t)
-	f := NewFileStoreIn(filepath.Join(t.TempDir(), "logins"))
-	if err := f.Save(testIssuer, Session{RefreshToken: "rf", SID: "file"}); err != nil {
-		t.Fatal(err)
-	}
-	dir := filepath.Dir(f.Path(testIssuer))
-	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) }) //nolint:gosec // a test directory, made read-only and back
+// TestFallbackStore_Save: a login goes to the keychain, then removes the
+// file's older one, which Load reads first, with no warning. A keychain
+// that refuses, or a file entry that can then be neither removed nor
+// written, fails the login, and Load still returns the sign-in stored
+// before. With no keychain the login replaces the file entry and warns.
+func TestFallbackStore_Save(t *testing.T) {
+	old, s := Session{RefreshToken: "rf", SID: "file"}, Session{RefreshToken: "rk", SID: "new"}
 	locked := errors.New("the keychain gave no answer in 3s (locked?)")
-	var warn bytes.Buffer
-	fb := NewFallbackStore(&lockingKeychain{Store: newKeyStore(), dir: dir, err: locked}, f, &warn)
-	err := fb.Save(testIssuer, Session{RefreshToken: "rk", SID: "keychain"})
-	if !errors.Is(err, locked) || !strings.Contains(err.Error(), ", and the previous sign-in could not be put back: cannot write the sign-in file") {
-		t.Errorf("Save: %v", err)
-	}
-	if warn.Len() != 0 {
-		t.Errorf("warned %q", warn.String())
+	const (
+		fileNone  = "none"
+		fileOld   = "old"
+		fileNewer = "newer"
+	)
+	for _, tc := range []struct {
+		name         string
+		file         string
+		keySaveErr   error // the keychain's answer to the login
+		readOnly     bool  // the sign-in directory is read-only from the keychain's answer on
+		wantErr      error
+		wantMsg      string // the start of the error, {path} the file
+		wantLoad     Session
+		wantLoadErr  error
+		wantKey      bool // the keychain holds the login
+		wantFileGone bool
+		wantWarn     bool
+	}{
+		{name: "keychain, no file entry", file: fileNone, wantLoad: s, wantKey: true, wantFileGone: true},
+		{name: "keychain over the file entry", file: fileOld, wantLoad: s, wantKey: true, wantFileGone: true},
+		{
+			name: "keychain, file entry not removable", file: fileOld, readOnly: true,
+			wantMsg:  "the new sign-in is in the keychain but the older one in {path} cannot be removed: cannot remove the sign-in file: ",
+			wantLoad: old, wantKey: true,
+		},
+		{
+			name: "keychain, newer file entry", file: fileNewer, wantErr: ErrNewerLogin,
+			wantMsg:     "the new sign-in is in the keychain but the older one in {path} cannot be removed: ",
+			wantLoadErr: ErrNewerLogin, wantKey: true,
+		},
+		{name: "keychain refuses", file: fileOld, keySaveErr: locked, wantErr: locked, wantMsg: locked.Error(), wantLoad: old},
+		{name: "no keychain over the file entry", file: fileOld, keySaveErr: noDBus, wantLoad: s, wantWarn: true},
+		{
+			name: "no keychain, file not writable", file: fileOld, keySaveErr: noDBus, readOnly: true, wantErr: ErrStoreUnavailable,
+			wantMsg: "the keychain refused: no D-Bus, and cannot write the sign-in file: ", wantLoad: old,
+		},
+		{
+			name: "no keychain, no file entry, not writable", file: fileNone, keySaveErr: noDBus, readOnly: true, wantErr: ErrStoreUnavailable,
+			wantMsg: "the keychain refused: no D-Bus, and cannot write the sign-in file: ", wantLoadErr: ErrNotSignedIn,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if tc.readOnly {
+				unixOnly(t)
+			}
+			k := newKeyStore()
+			k.saveErr = tc.keySaveErr
+			f := NewFileStoreIn(filepath.Join(t.TempDir(), "logins"))
+			path, dir := f.Path(testIssuer), filepath.Dir(f.Path(testIssuer))
+			if err := os.MkdirAll(dir, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			switch tc.file {
+			case fileOld:
+				if err := f.Save(testIssuer, old); err != nil {
+					t.Fatal(err)
+				}
+			case fileNewer:
+				writeEntry(t, dir, testIssuer, `{"v":3,"issuer":"`+testIssuer+`"}`)
+			}
+			var keychain Store = k
+			if tc.readOnly {
+				keychain = &lockingKeychain{Store: k, dir: dir}
+				t.Cleanup(func() { _ = os.Chmod(dir, 0o700) }) //nolint:gosec // a test directory, made read-only and back
+			}
+			var warn bytes.Buffer
+			fb := NewFallbackStore(keychain, f, &warn)
+
+			err := fb.Save(testIssuer, s)
+			wantMsg := strings.ReplaceAll(tc.wantMsg, "{path}", path)
+			switch {
+			case tc.wantErr == nil && wantMsg == "":
+				if err != nil {
+					t.Errorf("Save = %v", err)
+				}
+			case err == nil || (tc.wantErr != nil && !errors.Is(err, tc.wantErr)) || !strings.HasPrefix(err.Error(), wantMsg):
+				t.Errorf("Save = %v, want %v, %q…", err, tc.wantErr, wantMsg)
+			}
+			if got, err := fb.Load(testIssuer); got != tc.wantLoad || !errors.Is(err, tc.wantLoadErr) {
+				t.Errorf("Load = %v, %v, want %v, %v", got, err, tc.wantLoad, tc.wantLoadErr)
+			}
+			if got, ok := k.get(testIssuer); ok != tc.wantKey || (ok && got != s) {
+				t.Errorf("keychain holds %v (%v)", got, ok)
+			}
+			if _, err := os.Stat(path); tc.wantFileGone && !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("the file login is still there: %v", err)
+			}
+			if want := map[bool]string{true: noFileWarning(path)}[tc.wantWarn]; warn.String() != want {
+				t.Errorf("warned %q, want %q", warn.String(), want)
+			}
+		})
 	}
 }
 
