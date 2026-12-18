@@ -134,11 +134,6 @@ func (i *Issuer) token(w http.ResponseWriter, r *http.Request) {
 		i.Local.token(w, r)
 		return
 	}
-	if r.Header.Get("DPoP") != "" {
-		// Remote mode sends no DPoP proof: its tokens are not bound to a key.
-		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_request", "error_description": "unexpected DPoP proof"})
-		return
-	}
 	id, secret, ok := r.BasicAuth()
 	if !ok || id != ExchangeClientID || secret != ExchangeClientSecret {
 		writeJSON(w, http.StatusUnauthorized, map[string]any{"error": "unauthorized_client", "error_description": "Invalid client credentials"})

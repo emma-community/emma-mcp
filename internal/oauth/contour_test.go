@@ -44,7 +44,6 @@ func TestTokenError(t *testing.T) {
 		grant  bool // wraps ErrInvalidGrant
 	}{
 		{"invalid_grant", 400, `{"error":"invalid_grant","error_description":"Session not active"}`, errclass.Auth, "invalid_grant: Session not active", true},
-		{"invalid_dpop_proof", 400, `{"error":"invalid_dpop_proof","error_description":"DPoP proof is not active"}`, errclass.Auth, "refused the DPoP proof: invalid_dpop_proof: DPoP proof is not active (check the system clock", false},
 		{"invalid_client", 401, `{"error":"invalid_client"}`, errclass.Auth, "client emma-mcp-local is not available on ", false},
 		{"unauthorized_client", 400, `{"error":"unauthorized_client"}`, errclass.Auth, "client emma-mcp-local is not available on ", false},
 		{"other code", 400, `{"error":"invalid_scope","error_description":"no offline"}`, errclass.Auth, "refused the token request: invalid_scope: no offline", false},
@@ -103,7 +102,7 @@ func TestTokenError_Unreachable(t *testing.T) {
 // refresh token (the fake answers as Keycloak 26).
 func TestRefresh_Rotates(t *testing.T) {
 	iss := testutil.NewIssuer(t)
-	rt, sid := iss.Local.NewSession(testKey.Thumbprint())
+	rt, sid := iss.Local.NewSession()
 	got, err := testRealm(iss).Refresh(context.Background(), rt)
 	if err != nil {
 		t.Fatal(err)

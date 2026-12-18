@@ -30,9 +30,8 @@ with your platform role, and needs no service app.
 The sign-in is for the contour --contour names, else the current context's
 (emma CLI v3 config), else prod. It opens the sign-in page in the browser
 (--no-browser only prints its URL) and waits for it on a loopback port. What
-is kept is the refresh token of the sign-in and the DPoP key the issuer bound
-it to, in the system keychain (service emma-mcp, one entry per contour);
-emma-mcp logout removes it.`,
+is kept is the refresh token of the sign-in, in the system keychain (service
+emma-mcp, one entry per contour); emma-mcp logout removes it.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			open := a.Open
@@ -152,41 +151,25 @@ func (a *App) login(ctx context.Context, tg target, open func(string) error) err
 			err, emma.EnvClientID, emma.EnvClientSecret)
 	}
 	realm := oauth.Realm{Contour: c, HTTP: a.HTTPClient}
-	key := oauth.NewKey()
-	keyed := realm.WithKey(key)
-	t, err := keyed.Login(ctx, oauth.LoginOptions{Open: open, Out: a.Stderr, Timeout: a.LoginTimeout})
+	t, err := realm.Login(ctx, oauth.LoginOptions{Open: open, Out: a.Stderr, Timeout: a.LoginTimeout})
 	if err != nil {
 		return err
 	}
-	if err := usable(t, c); err != nil {
-		a.revoke(ctx, keyed, t.Refresh, "the refused sign-in")
+	if err := t.Usable(); err != nil {
+		a.revoke(ctx, realm, t.Refresh, "the refused sign-in")
 		return err
 	}
-	if err := store.Save(c.Issuer, auth.Session{RefreshToken: t.Refresh, SID: t.SID, Key: key}); err != nil {
-		a.revoke(ctx, keyed, t.Refresh, "the sign-in that could not be stored")
+	if err := store.Save(c.Issuer, auth.Session{RefreshToken: t.Refresh, SID: t.SID}); err != nil {
+		a.revoke(ctx, realm, t.Refresh, "the sign-in that could not be stored")
 		return fmt.Errorf("could not store the sign-in: %w", err)
 	}
 	if old.RefreshToken != "" && old.SID != t.SID {
-		a.revoke(ctx, realm.WithKey(old.Key), old.RefreshToken, "the previous sign-in")
+		a.revoke(ctx, realm, old.RefreshToken, "the previous sign-in")
 	}
 	_, _ = fmt.Fprintf(a.Stdout, "Signed in as %s (%s)\n", t.Identity().Email, c.Issuer)
 	if a.Getenv(emma.EnvClientID) != "" || a.Getenv(emma.EnvClientSecret) != "" || s.ClientID != "" || s.ClientSecret != "" {
 		a.note("service-app credentials are set too: stdio will act as you unless you pass --context or set %s/%s",
 			emma.EnvClientID, emma.EnvClientSecret)
-	}
-	return nil
-}
-
-// usable says why the sign-in t to contour c cannot be kept, or nil: the
-// login guard of [oauth.Tokens.Usable], and a refresh token the issuer
-// bound to the login's DPoP key.
-func usable(t oauth.Tokens, c oauth.Contour) error {
-	if err := t.Usable(); err != nil {
-		return err
-	}
-	if !t.DPoPBound() {
-		return fmt.Errorf("the issuer did not bind the login to a DPoP key (token_type %q): %s on %s must require DPoP-bound tokens",
-			t.TokenType, oauth.ClientID, c.Name)
 	}
 	return nil
 }
@@ -205,7 +188,7 @@ func (a *App) logout(ctx context.Context, tg target) error {
 		_, _ = fmt.Fprintf(a.Stdout, "Not signed in to %s\n", c.Issuer)
 		return nil
 	case err == nil:
-		a.revoke(ctx, oauth.Realm{Contour: c, HTTP: a.HTTPClient}.WithKey(s.Key), s.RefreshToken, "the sign-in")
+		a.revoke(ctx, oauth.Realm{Contour: c, HTTP: a.HTTPClient}, s.RefreshToken, "the sign-in")
 	case !errors.Is(err, auth.ErrUnreadable):
 		return err
 	}

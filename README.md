@@ -141,8 +141,8 @@ without a restart.
   cannot be used signed in as yourself (`USAGE`): use its service app. An
   API URL of another contour than the login's is refused too (`USAGE`
   names it). Dev needs the VPN.
-- **What is kept.** Only the refresh token of the sign-in, its session id
-  and its DPoP key, in the system keychain: service `emma-mcp`, one entry per contour (the
+- **What is kept.** Only the refresh token of the sign-in and its session
+  id, in the system keychain: service `emma-mcp`, one entry per contour (the
   account is the issuer URL). Access tokens live in memory only. macOS uses
   the login keychain; Linux needs a Secret Service (GNOME Keyring, KWallet)
   on D-Bus; Windows uses the Credential Manager. Only macOS has been run
@@ -150,16 +150,10 @@ without a restart.
   keychain cannot be read (locked, no Secret Service, no answer in 3 s)
   `stdio` says so on stderr and falls back to the service app of the
   context, if any.
-- **Bound to a key.** Each `login` makes a new P-256 key and signs every
-  request to the issuer (code exchange, refresh, revocation) with a DPoP
-  proof of it (RFC 9449). The issuer binds the refresh token to that key, so
-  Keycloak refuses the refresh token without the key: a token that leaks
-  alone (a log, a dump, a copy of the token) is of no use. The key sits in
-  the same keychain entry, so this does not help against a process that can
-  read the entry itself. The client `emma-mcp-local` must require
-  DPoP-bound tokens; `login` fails, and keeps nothing, when the issuer
-  answers a Bearer token. Calls to the emma API stay Bearer, and serve and
-  service-app mode send no proof.
+- **Bearer tokens.** Requests to the issuer (code exchange, refresh,
+  revocation) and calls to the emma API carry plain Bearer tokens; the
+  refresh token is not bound to a key. Sign-ins made with a development
+  build (which used DPoP) need a new `emma-mcp login`.
 - **Several processes** may share one sign-in: each refreshes it on its own
   and the last write wins. A refresh is saved only over the sign-in it
   refreshed, but the keychain has no compare-and-set: a logout or login in

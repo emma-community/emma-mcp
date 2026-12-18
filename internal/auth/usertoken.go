@@ -112,15 +112,14 @@ func (u *UserTokens) refresh(ctx context.Context) (oauth.Tokens, error) {
 	return oauth.Tokens{}, &errclass.AuthError{Err: errors.New("the stored login changed twice while refreshing: call again")}
 }
 
-// refreshSession refreshes s with its DPoP key and saves the new refresh
-// token, bound to the same key, over the entry of s only. When the refresh
-// fails or the entry no longer holds s, the entry is read again: it returns
-// the stored session when the entry now holds another login, to refresh
-// that one.
+// refreshSession refreshes s and saves the new refresh token over the
+// entry of s only. When the refresh fails or the entry no longer holds s,
+// the entry is read again: it returns the stored session when the entry now
+// holds another login, to refresh that one.
 func (u *UserTokens) refreshSession(ctx context.Context, s Session) (oauth.Tokens, *Session, error) {
-	t, err := u.realm.WithKey(s.Key).Refresh(ctx, s.RefreshToken)
+	t, err := u.realm.Refresh(ctx, s.RefreshToken)
 	if err == nil {
-		err = u.store.SaveIfSession(u.issuer(), Session{RefreshToken: t.Refresh, SID: s.SID, Key: s.Key})
+		err = u.store.SaveIfSession(u.issuer(), Session{RefreshToken: t.Refresh, SID: s.SID})
 		if err == nil {
 			return t, nil, nil
 		}

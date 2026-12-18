@@ -13,12 +13,9 @@ import (
 	"github.com/emma-community/emma-mcp/internal/testutil"
 )
 
-// testKey is the DPoP key of the test logins.
-var testKey = NewKey()
-
-// testRealm is the realm of the fake issuer, with the proofs of testKey.
+// testRealm is the realm of the fake issuer.
 func testRealm(iss *testutil.Issuer) Realm {
-	return Realm{Contour: Contour{Name: "test", Issuer: iss.URL()}, HTTP: iss.Client()}.WithKey(testKey)
+	return Realm{Contour: Contour{Name: "test", Issuer: iss.URL()}, HTTP: iss.Client()}
 }
 
 // browser plays the user's browser: it opens the sign-in URL, follows the

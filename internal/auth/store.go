@@ -7,20 +7,16 @@ import (
 	"time"
 
 	"github.com/zalando/go-keyring"
-
-	"github.com/emma-community/emma-mcp/internal/oauth"
 )
 
 // Session is the stored login of one issuer (local mode): the refresh
-// token of a user's sign-in, the id (sid) of its Keycloak session and the
-// DPoP key the issuer bound the refresh token to. It is what survives a
-// restart; the access token lives in memory only. The refresh token and the
-// key are never printed: [Session.String] and the %v verbs show the sid
-// only.
+// token of a user's sign-in and the id (sid) of its Keycloak session. It is
+// what survives a restart; the access token lives in memory only. The
+// refresh token is never printed: [Session.String] and the %v verbs show
+// the sid only.
 type Session struct {
 	RefreshToken string
 	SID          string
-	Key          oauth.Key
 }
 
 // String shows the session without its refresh token.
@@ -79,21 +75,20 @@ type Store interface {
 const keyringService = "emma-mcp"
 
 // entryVersion is the format version of the entries this binary writes.
-// The DPoP key joined version 1 before any release: no released binary
-// wrote an entry without it.
-const entryVersion = 1
+// No tagged release wrote entries: version 2 replaces the version 1 entries
+// of development builds, which also held a proof key. A version 1 entry is
+// unreadable, and the user signs in again.
+const entryVersion = 2
 
 // keyringTimeout bounds every keychain operation: a locked or absent
 // keychain must not hang the server.
 const keyringTimeout = 3 * time.Second
 
-// entry is the stored form of a [Session]: nothing else is stored. DPoPKey
-// is [oauth.Key.Encode]'s.
+// entry is the stored form of a [Session]: nothing else is stored.
 type entry struct {
 	V            int    `json:"v"`
 	SID          string `json:"sid"`
 	RefreshToken string `json:"refresh_token"`
-	DPoPKey      string `json:"dpop_key"`
 }
 
 // keyringBackend is the system keychain as [KeyringStore] uses it.
@@ -114,8 +109,7 @@ func (systemKeyring) Set(service, user, password string) error {
 func (systemKeyring) Delete(service, user string) error { return keyring.Delete(service, user) }
 
 // KeyringStore is the [Store] in the system keychain: one entry per issuer
-// under the service "emma-mcp", holding {v, sid, refresh_token, dpop_key}
-// as JSON.
+// under the service "emma-mcp", holding {v, sid, refresh_token} as JSON.
 type KeyringStore struct {
 	backend keyringBackend
 	timeout time.Duration
@@ -156,9 +150,9 @@ func (k *KeyringStore) SaveIfSession(issuer string, s Session) error {
 
 // write stores s as the entry of issuer.
 func (k *KeyringStore) write(issuer string, s Session) error {
-	// Strings and an int: Marshal never fails. The refresh token and its key
-	// are what the entry is for; they go to the keychain only.
-	b, _ := json.Marshal(entry{V: entryVersion, SID: s.SID, RefreshToken: s.RefreshToken, DPoPKey: s.Key.Encode()}) //nolint:gosec // G117, see above
+	// Strings and an int: Marshal never fails. The refresh token is what
+	// the entry is for; it goes to the keychain only.
+	b, _ := json.Marshal(entry{V: entryVersion, SID: s.SID, RefreshToken: s.RefreshToken}) //nolint:gosec // G117, see above
 	return k.within(func() error { return k.backend.Set(keyringService, issuer, string(b)) })
 }
 
@@ -185,8 +179,9 @@ func (k *KeyringStore) read(issuer string) (Session, error) {
 	return decodeEntry(raw)
 }
 
-// decodeEntry decodes a stored entry; one with no version, sid, refresh
-// token or DPoP key, or a key that does not parse, is unreadable.
+// decodeEntry decodes a stored entry; one of an older version or with no
+// sid or refresh token is unreadable, one of a newer version is
+// [ErrNewerLogin].
 func decodeEntry(raw string) (Session, error) {
 	var e entry
 	if json.Unmarshal([]byte(raw), &e) != nil {
@@ -198,11 +193,7 @@ func decodeEntry(raw string) (Session, error) {
 	if e.V < entryVersion || e.SID == "" || e.RefreshToken == "" {
 		return Session{}, ErrUnreadable
 	}
-	key, err := oauth.ParseKey(e.DPoPKey)
-	if err != nil {
-		return Session{}, ErrUnreadable
-	}
-	return Session{RefreshToken: e.RefreshToken, SID: e.SID, Key: key}, nil
+	return Session{RefreshToken: e.RefreshToken, SID: e.SID}, nil
 }
 
 // within runs op on the keychain, waiting at most the store's timeout; a

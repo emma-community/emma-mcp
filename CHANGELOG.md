@@ -18,6 +18,12 @@ changes.
   private repositories, internal hosts or internal planning; comments, help
   text and test fixtures no longer do. The `--resource-url` examples now use
   `https://mcp.example.com/mcp`. No tool, argument or output changes.
+- Behaviour change: the local login no longer uses DPoP. Code exchange,
+  refresh and revocation are plain Bearer token requests, and the keychain
+  entry (version 2) holds only the refresh token and its session id.
+  Sign-ins made with a development build need a new `emma-mcp login`: their
+  entry (version 1, with a `dpop_key`) is unreadable.
+  `github.com/go-jose/go-jose/v4` is no longer a direct dependency.
 - emma-go-sdk-v3 v0.3.0 → v0.4.0. The outputSchema of `emma_instance_get`
   and `emma_instances_list` gains `configurationLinks` (the instance's
   configuration links, as the broker gives them); nothing else in
@@ -99,18 +105,12 @@ changes.
   `contour`, else prod; a custom API URL needs `--contour`), `--config`,
   `--no-browser`. Calls to the issuer time out after 30 s; a best-effort
   revocation after 10 s.
-  Only the refresh token, its session id and its DPoP key are kept, in the
+  Only the refresh token and its session id are kept, in the
   system keychain
   (service `emma-mcp`, account = issuer URL, via
   `github.com/zalando/go-keyring`); logout and a new login revoke the old
   sign-in. New direct dependencies: `golang.org/x/oauth2` (was indirect) and
   `github.com/zalando/go-keyring` (with `godbus/dbus` and `wincred`).
-- The local login is DPoP-bound (RFC 9449): each login has its own P-256 key,
-  kept with the refresh token in the keychain entry (`dpop_key`), and every
-  request to the issuer carries a proof of it, with one retry on a
-  `use_dpop_nonce` demand. An entry without the key is unreadable (run
-  `emma-mcp login` again); a login the issuer does not bind to the key fails.
-  `github.com/go-jose/go-jose/v4` becomes a direct dependency (was indirect).
 - `emma-mcp stdio` acts as the signed-in user, with the remote-mode tool set
   (`project` argument, `emma_projects_list`), unless service-app
   credentials are set in the environment, a context is named, or no login is
