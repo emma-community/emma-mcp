@@ -8,13 +8,15 @@ changes.
 
 ## Unreleased
 
-- `emma-mcp login` works without a system keychain (headless Linux, WSL,
+- Behaviour change: `emma-mcp login` works without a system keychain (headless Linux, WSL,
   containers, a keychain that refuses or gives no answer): the sign-in is
   then kept in a file readable by your user only, in
   `<user config dir>/emma-mcp/logins`, with a warning on stderr, the way
   `gh` and `gcloud` do. A sign-in in the keychain is used as before; a
   later login that reaches the keychain removes the file, and
-  `emma-mcp logout` removes both.
+  `emma-mcp logout` removes both. A keychain that refuses or gives no
+  answer no longer stops `login` or `logout`: `logout` then reports
+  "Not signed in" when no file holds a sign-in.
 - The repository is public. Its history starts here; the earlier,
   private history is not part of it.
 - emma-go-sdk-v3 v0.4.0 → v0.5.0, the SDK's first public release. Building
