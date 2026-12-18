@@ -74,7 +74,7 @@ func (f *FallbackStore) Save(issuer string, s Session) error {
 	old, oldErr := f.file.Load(issuer)
 	if !errors.Is(oldErr, ErrNotSignedIn) {
 		if err := f.file.Delete(issuer); err != nil {
-			return fmt.Errorf("the older sign-in in %s cannot be removed: %w", f.file.Path(issuer), err)
+			return fmt.Errorf("the sign-in already stored in %s cannot be removed: %w", f.file.Path(issuer), err)
 		}
 	}
 	kerr := f.keyring.Save(issuer, s)
@@ -84,7 +84,7 @@ func (f *FallbackStore) Save(issuer string, s Session) error {
 	case !errors.Is(kerr, ErrStoreUnavailable):
 		if oldErr == nil {
 			if err := f.file.Save(issuer, old); err != nil {
-				return fmt.Errorf("%w, and the older sign-in could not be put back: %w", kerr, err)
+				return fmt.Errorf("%w, and the previous sign-in could not be put back: %w", kerr, err)
 			}
 		}
 		return kerr

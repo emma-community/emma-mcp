@@ -235,7 +235,7 @@ func TestFallbackStore_KeychainReplacesFile(t *testing.T) {
 
 	writeEntry(t, filepath.Dir(f.Path(testIssuer)), testIssuer, `{"v":3,"issuer":"`+testIssuer+`"}`)
 	err := fb.Save(testIssuer, Session{RefreshToken: "rk3", SID: "keychain3"})
-	if want := "the older sign-in in " + f.Path(testIssuer) + " cannot be removed: "; !errors.Is(err, ErrNewerLogin) ||
+	if want := "the sign-in already stored in " + f.Path(testIssuer) + " cannot be removed: "; !errors.Is(err, ErrNewerLogin) ||
 		!strings.HasPrefix(err.Error(), want) {
 		t.Errorf("Save over a newer file: %v, want %q", err, want)
 	}
@@ -260,7 +260,7 @@ func TestFallbackStore_FileNotRemovable(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) }) //nolint:gosec // a test directory, made read-only and back
 	err := fb.Save(testIssuer, Session{RefreshToken: "rk", SID: "keychain"})
-	if want := "the older sign-in in " + f.Path(testIssuer) + " cannot be removed: "; err == nil || !strings.HasPrefix(err.Error(), want) {
+	if want := "the sign-in already stored in " + f.Path(testIssuer) + " cannot be removed: "; err == nil || !strings.HasPrefix(err.Error(), want) {
 		t.Errorf("Save: %v, want %q", err, want)
 	}
 	if _, ok := k.get(testIssuer); ok || k.saves != 0 || warn.Len() != 0 {
@@ -314,7 +314,7 @@ func (l *lockingKeychain) Save(string, Session) error {
 
 // TestFallbackStore_OldLoginNotPutBack: a keychain that refuses after the
 // file entry was removed, with a file that can then not be written, names
-// both: the keychain's refusal and the older sign-in lost.
+// both: the keychain's refusal and the previous sign-in lost.
 func TestFallbackStore_OldLoginNotPutBack(t *testing.T) {
 	unixOnly(t)
 	f := NewFileStoreIn(filepath.Join(t.TempDir(), "logins"))
@@ -327,7 +327,7 @@ func TestFallbackStore_OldLoginNotPutBack(t *testing.T) {
 	var warn bytes.Buffer
 	fb := NewFallbackStore(&lockingKeychain{Store: newKeyStore(), dir: dir, err: locked}, f, &warn)
 	err := fb.Save(testIssuer, Session{RefreshToken: "rk", SID: "keychain"})
-	if !errors.Is(err, locked) || !strings.Contains(err.Error(), ", and the older sign-in could not be put back: cannot write the sign-in file") {
+	if !errors.Is(err, locked) || !strings.Contains(err.Error(), ", and the previous sign-in could not be put back: cannot write the sign-in file") {
 		t.Errorf("Save: %v", err)
 	}
 	if warn.Len() != 0 {
