@@ -15,8 +15,6 @@ import (
 	"time"
 
 	"golang.org/x/oauth2"
-
-	"github.com/emma-community/emma-mcp/internal/errclass"
 )
 
 // DefaultLoginTimeout is how long a login waits for the browser.
@@ -38,13 +36,8 @@ type LoginOptions struct {
 // carrying the authorization request of the realm (the portal signs the user
 // in, whichever way, and passes on to the request), takes the one callback
 // whose state matches, and exchanges its code. The listener is closed when
-// Login returns, whatever the outcome. A contour without a
-// [Contour.PortalURL] cannot sign in: that is a USAGE error, before anything
-// is opened.
+// Login returns, whatever the outcome.
 func (r Realm) Login(ctx context.Context, o LoginOptions) (Tokens, error) {
-	if r.Contour.PortalURL == "" {
-		return Tokens{}, errclass.Usagef("contour %q has no portal URL to sign in at", r.Contour.Name)
-	}
 	if o.Timeout == 0 {
 		o.Timeout = DefaultLoginTimeout
 	}

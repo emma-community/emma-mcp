@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/emma-community/emma-mcp/internal/errclass"
 	"github.com/emma-community/emma-mcp/internal/testutil"
 )
 
@@ -145,19 +144,5 @@ func TestLoopback_Routes(t *testing.T) {
 	p.complete(t)
 	if iss.Local.CodeGrants.Load() != 1 {
 		t.Errorf("code grants %d", iss.Local.CodeGrants.Load())
-	}
-}
-
-// TestLogin_NoPortalURL: a contour without a portal URL cannot sign in: a
-// USAGE error before a listener is opened or a browser asked.
-func TestLogin_NoPortalURL(t *testing.T) {
-	iss := testutil.NewIssuer(t)
-	r := testRealm(iss)
-	r.Contour.PortalURL = ""
-	opened := false
-	_, err := r.Login(context.Background(), LoginOptions{
-		Open: func(string) error { opened = true; return nil }, Out: &bytes.Buffer{}, Timeout: time.Second})
-	if errclass.Of(err) != errclass.Usage || !strings.Contains(err.Error(), `contour "test" has no portal URL`) || opened {
-		t.Errorf("Login: %v, opened %v", err, opened)
 	}
 }

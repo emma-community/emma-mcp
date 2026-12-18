@@ -38,9 +38,8 @@ const (
 
 // Contour is a standard emma contour: the issuer URL of its Keycloak realm,
 // the base URL of its customer API and the base URL of its portal, whose
-// sign-in page a login goes through. A contour that is not a standard one
-// (a test's fake issuer) sets all three itself; without a PortalURL it
-// cannot sign in.
+// sign-in page a login goes through. A test's fake issuer sets all three
+// itself.
 type Contour struct {
 	Name      string
 	Issuer    string
