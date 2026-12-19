@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/emma-community/emma-mcp/internal/auth"
+	"github.com/emma-community/emma-mcp/internal/oauth"
 	"github.com/emma-community/emma-mcp/internal/server"
 	"github.com/emma-community/emma-mcp/internal/testutil"
 )
@@ -82,10 +83,14 @@ func TestLogin_NoKeychain(t *testing.T) {
 	var stored struct {
 		SID          string `json:"sid"`
 		RefreshToken string `json:"refresh_token"`
+		DPoPKey      string `json:"dpop_key"`
 		Issuer       string `json:"issuer"`
 	}
 	if err := json.Unmarshal(raw, &stored); err != nil || stored.Issuer != s.test.Issuer || !s.iss.Local.Alive(stored.SID) {
 		t.Fatalf("file: %v, issuer %q", err, stored.Issuer)
+	}
+	if key, err := oauth.ParseKey(stored.DPoPKey); err != nil || s.iss.Local.Bound(stored.SID) != key.Thumbprint() {
+		t.Errorf("file key: %v, the session is bound to it %v", err, err == nil && s.iss.Local.Bound(stored.SID) == key.Thumbprint())
 	}
 	if runtime.GOOS != "windows" {
 		fi, _ := os.Stat(path)
@@ -105,7 +110,7 @@ func TestLogin_NoKeychain(t *testing.T) {
 	if s.iss.Local.Revokes.Load() != 1 {
 		t.Errorf("revokes %d: the second login did not revoke the first", s.iss.Local.Revokes.Load())
 	}
-	s.noSecrets(b, stored.RefreshToken)
+	s.noSecrets(b, stored.RefreshToken, stored.DPoPKey)
 	if !a.signedIn(s.test) {
 		t.Errorf("stdio does not see the file sign-in: %s", s.stderr.String())
 	}
@@ -294,8 +299,8 @@ func loginFileNotRemovable(t *testing.T, tc fileNotRemovable) {
 	} else {
 		a, path = s.defaultStore()
 		var rt string
-		rt, sid = s.iss.Local.NewSession()
-		if err := auth.NewFileStoreIn(filepath.Dir(path)).Save(s.test.Issuer, auth.Session{RefreshToken: rt, SID: sid}); err != nil {
+		rt, sid = s.iss.Local.NewSession(testKey.Thumbprint())
+		if err := auth.NewFileStoreIn(filepath.Dir(path)).Save(s.test.Issuer, auth.Session{RefreshToken: rt, SID: sid, Key: testKey}); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -14,8 +14,8 @@ import (
 // FileStore is the [Store] in files, for machines with no system keychain
 // (headless Linux, WSL, containers, CI), the way gh and gcloud keep theirs:
 // one file per issuer in <user config dir>/emma-mcp/logins, named by the
-// SHA-256 of the issuer URL, holding {v, sid, refresh_token, issuer} as
-// JSON. The refresh token is not encrypted: the directory is 0700 and the
+// SHA-256 of the issuer URL, holding {v, sid, refresh_token, dpop_key,
+// issuer} as JSON. The refresh token and its key are not encrypted: the directory is 0700 and the
 // file 0600, readable by the user only (on Windows, through the ACL of the
 // user's AppData). A file is replaced by a rename, so a reader never sees
 // half of one.
@@ -169,9 +169,9 @@ func (f *FileStore) write(issuer string, s Session) error {
 	if err != nil {
 		return fmt.Errorf("cannot create the sign-in directory: %w", err)
 	}
-	// Strings and an int: Marshal never fails. The refresh token is what
-	// the file is for; it goes to a file of the user's only.
-	b, _ := json.Marshal(fileEntry{entry: entry{V: entryVersion, SID: s.SID, RefreshToken: s.RefreshToken}, Issuer: issuer}) //nolint:gosec // G117, see above
+	// Strings and an int: Marshal never fails. The refresh token and its
+	// key are what the file is for; they go to a file of the user's only.
+	b, _ := json.Marshal(fileEntry{entry: entryOf(s), Issuer: issuer}) //nolint:gosec // G117, see above
 	tmp, err := os.CreateTemp(f.dir, ".login-*.tmp")
 	if err != nil {
 		return fmt.Errorf("cannot write the sign-in file: %w", err)

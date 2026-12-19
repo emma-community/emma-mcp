@@ -57,10 +57,11 @@ func (g *Gateway) Bearers() []string {
 	return append([]string(nil), g.bearers...)
 }
 
-// authorized reports whether r carries a token the gateway admits.
+// authorized reports whether r carries a token the gateway admits: a
+// Bearer token and no DPoP proof (API calls send none, in local mode too).
 func (g *Gateway) authorized(r *http.Request) bool {
 	tok, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-	return ok && (tok == g.token() || (g.Accept != nil && g.Accept(tok)))
+	return ok && r.Header.Get("DPoP") == "" && (tok == g.token() || (g.Accept != nil && g.Accept(tok)))
 }
 
 // NewGateway starts a fake gateway, closed when the test ends.

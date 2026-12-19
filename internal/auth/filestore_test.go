@@ -51,10 +51,10 @@ func TestFileStore(t *testing.T) {
 	if f.Path(testIssuer) != fileOf(dir, testIssuer) {
 		t.Fatalf("Path = %s, want %s", f.Path(testIssuer), fileOf(dir, testIssuer))
 	}
-	if err := f.SaveIfSession(testIssuer, Session{RefreshToken: "r", SID: "s"}); !errors.Is(err, ErrNotSignedIn) {
+	if err := f.SaveIfSession(testIssuer, Session{RefreshToken: "r", SID: "s", Key: testKey}); !errors.Is(err, ErrNotSignedIn) {
 		t.Errorf("SaveIfSession with no file: %v", err)
 	}
-	s := Session{RefreshToken: offlineToken(), SID: "sid-1"}
+	s := Session{RefreshToken: offlineToken(), SID: "sid-1", Key: testKey}
 	if err := f.Save(testIssuer, s); err != nil {
 		t.Fatal(err)
 	}
@@ -69,8 +69,8 @@ func TestFileStore(t *testing.T) {
 	if err := json.Unmarshal(raw, &fields); err != nil {
 		t.Fatal(err)
 	}
-	if len(fields) != 4 || fields["v"] != 2.0 || fields["sid"] != "sid-1" ||
-		fields["refresh_token"] != s.RefreshToken || fields["issuer"] != testIssuer {
+	if len(fields) != 5 || fields["v"] != 3.0 || fields["sid"] != "sid-1" ||
+		fields["refresh_token"] != s.RefreshToken || fields["dpop_key"] != testKey.Encode() || fields["issuer"] != testIssuer {
 		t.Errorf("file fields %v", keys(fields))
 	}
 	if entries, _ := os.ReadDir(dir); len(entries) != 1 {
@@ -107,23 +107,28 @@ func TestFileStore(t *testing.T) {
 func TestFileStore_Entries(t *testing.T) {
 	dir := t.TempDir()
 	f := NewFileStoreIn(dir)
-	iss := fmt.Sprintf("%q", testIssuer)
+	iss, key := fmt.Sprintf("%q", testIssuer), fmt.Sprintf("%q", testKey.Encode())
 	for _, tc := range []struct {
 		raw  string
 		want error
 	}{
 		{"", ErrUnreadable},
-		{"{\"v\":2,\"sid\":\"s\",\"refresh_tok", ErrUnreadable}, // half written
+		{"{\"v\":3,\"sid\":\"s\",\"refresh_tok", ErrUnreadable}, // half written
 		{`not json`, ErrUnreadable},
-		{`{"v":1,"sid":"s","refresh_token":"r","dpop_key":"AAAA","issuer":` + iss + `}`, ErrUnreadable},
-		{`{"v":2,"refresh_token":"r","issuer":` + iss + `}`, ErrUnreadable},
-		{`{"v":2,"sid":"s","issuer":` + iss + `}`, ErrUnreadable},
-		{`{"v":2,"sid":"s","refresh_token":"r"}`, ErrUnreadable},
-		{`{"v":2,"sid":"s","refresh_token":"r","issuer":"https://other.example.test/auth/realms/emma"}`, ErrUnreadable},
-		{`{"v":2,"sid":"s","refresh_token":"r","issuer":7}`, ErrUnreadable},
-		{`{"v":3,"sid":"s","refresh_token":"r","issuer":` + iss + `}`, ErrNewerLogin},
-		{`{"v":3,"issuer":"https://other.example.test/auth/realms/emma"}`, ErrNewerLogin},
-		{`{"v":2,"sid":"s","refresh_token":"r","issuer":` + iss + `}`, nil},
+		// Version 1 (a development build's, with a key) and version 2 (no
+		// key) are never read: their user signs in again.
+		{`{"v":1,"sid":"s","refresh_token":"r","dpop_key":` + key + `,"issuer":` + iss + `}`, ErrUnreadable},
+		{`{"v":2,"sid":"s","refresh_token":"r","issuer":` + iss + `}`, ErrUnreadable},
+		{`{"v":3,"refresh_token":"r","dpop_key":` + key + `,"issuer":` + iss + `}`, ErrUnreadable},
+		{`{"v":3,"sid":"s","dpop_key":` + key + `,"issuer":` + iss + `}`, ErrUnreadable},
+		{`{"v":3,"sid":"s","refresh_token":"r","issuer":` + iss + `}`, ErrUnreadable},
+		{`{"v":3,"sid":"s","refresh_token":"r","dpop_key":"AAAA","issuer":` + iss + `}`, ErrUnreadable},
+		{`{"v":3,"sid":"s","refresh_token":"r","dpop_key":` + key + `}`, ErrUnreadable},
+		{`{"v":3,"sid":"s","refresh_token":"r","dpop_key":` + key + `,"issuer":"https://other.example.test/auth/realms/emma"}`, ErrUnreadable},
+		{`{"v":3,"sid":"s","refresh_token":"r","dpop_key":` + key + `,"issuer":7}`, ErrUnreadable},
+		{`{"v":4,"sid":"s","refresh_token":"r","issuer":` + iss + `}`, ErrNewerLogin},
+		{`{"v":4,"issuer":"https://other.example.test/auth/realms/emma"}`, ErrNewerLogin},
+		{`{"v":3,"sid":"s","refresh_token":"r","dpop_key":` + key + `,"issuer":` + iss + `}`, nil},
 	} {
 		writeEntry(t, dir, testIssuer, tc.raw)
 		if _, err := f.Load(testIssuer); !errors.Is(err, tc.want) || (tc.want == nil && err != nil) {
@@ -137,11 +142,11 @@ func TestFileStore_Entries(t *testing.T) {
 func TestFileStore_NewerKept(t *testing.T) {
 	dir := t.TempDir()
 	f := NewFileStoreIn(dir)
-	newer := `{"v":3,"sid":"s1","refresh_token":"r1","issuer":"` + testIssuer + `"}`
+	newer := `{"v":4,"sid":"s1","refresh_token":"r1","issuer":"` + testIssuer + `"}`
 	writeEntry(t, dir, testIssuer, newer)
 	for name, err := range map[string]error{
-		"Save":          f.Save(testIssuer, Session{RefreshToken: "r2", SID: "s2"}),
-		"SaveIfSession": f.SaveIfSession(testIssuer, Session{RefreshToken: "r2", SID: "s1"}),
+		"Save":          f.Save(testIssuer, Session{RefreshToken: "r2", SID: "s2", Key: testKey}),
+		"SaveIfSession": f.SaveIfSession(testIssuer, Session{RefreshToken: "r2", SID: "s1", Key: testKey}),
 		"Delete":        f.Delete(testIssuer),
 	} {
 		if !errors.Is(err, ErrNewerLogin) {
@@ -159,14 +164,14 @@ func TestFileStore_UnreadableReplaced(t *testing.T) {
 	dir := t.TempDir()
 	f := NewFileStoreIn(dir)
 	writeEntry(t, dir, testIssuer, "garbage")
-	if err := f.Save(testIssuer, Session{RefreshToken: "r2", SID: "s2"}); err != nil {
+	if err := f.Save(testIssuer, Session{RefreshToken: "r2", SID: "s2", Key: testKey}); err != nil {
 		t.Fatalf("Save over unreadable: %v", err)
 	}
 	if s, err := f.Load(testIssuer); err != nil || s.SID != "s2" {
 		t.Errorf("Load = %v, %v", s, err)
 	}
 	writeEntry(t, dir, testIssuer, "garbage")
-	if err := f.SaveIfSession(testIssuer, Session{RefreshToken: "r3", SID: "s2"}); !errors.Is(err, ErrUnreadable) {
+	if err := f.SaveIfSession(testIssuer, Session{RefreshToken: "r3", SID: "s2", Key: testKey}); !errors.Is(err, ErrUnreadable) {
 		t.Errorf("SaveIfSession over unreadable: %v", err)
 	}
 	if err := f.Delete(testIssuer); err != nil {
@@ -182,19 +187,19 @@ func TestFileStore_UnreadableReplaced(t *testing.T) {
 func TestFileStore_SaveIfSession(t *testing.T) {
 	dir := t.TempDir()
 	f := NewFileStoreIn(dir)
-	if err := f.Save(testIssuer, Session{RefreshToken: "r1", SID: "s2"}); err != nil {
+	if err := f.Save(testIssuer, Session{RefreshToken: "r1", SID: "s2", Key: testKey}); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.SaveIfSession(testIssuer, Session{RefreshToken: "r9", SID: "s1"}); !errors.Is(err, ErrOtherLogin) {
+	if err := f.SaveIfSession(testIssuer, Session{RefreshToken: "r9", SID: "s1", Key: testKey}); !errors.Is(err, ErrOtherLogin) {
 		t.Errorf("other sid: %v", err)
 	}
 	if s, _ := f.Load(testIssuer); s.RefreshToken != "r1" {
 		t.Error("written over another sign-in")
 	}
-	if err := f.SaveIfSession(testIssuer, Session{RefreshToken: "r2", SID: "s2"}); err != nil {
+	if err := f.SaveIfSession(testIssuer, Session{RefreshToken: "r2", SID: "s2", Key: testKey}); err != nil {
 		t.Fatal(err)
 	}
-	if s, _ := f.Load(testIssuer); s != (Session{RefreshToken: "r2", SID: "s2"}) {
+	if s, _ := f.Load(testIssuer); s != (Session{RefreshToken: "r2", SID: "s2", Key: testKey}) {
 		t.Errorf("Load = %v", s)
 	}
 }
@@ -210,7 +215,7 @@ func TestFileStore_TwoIssuers(t *testing.T) {
 	for i, iss := range issuers {
 		for n := range 20 {
 			wg.Go(func() {
-				if err := f.Save(iss, Session{RefreshToken: fmt.Sprintf("r%d-%d", i, n), SID: fmt.Sprintf("s%d", i)}); err != nil {
+				if err := f.Save(iss, Session{RefreshToken: fmt.Sprintf("r%d-%d", i, n), SID: fmt.Sprintf("s%d", i), Key: testKey}); err != nil {
 					t.Errorf("Save %d/%d: %v", i, n, err)
 				}
 			})
@@ -262,18 +267,18 @@ func TestNewFileStore_NoConfigDir(t *testing.T) {
 	if _, err := f.Load(testIssuer); !errors.Is(err, ErrNotSignedIn) {
 		t.Errorf("Load: %v", err)
 	}
-	if err := f.SaveIfSession(testIssuer, Session{RefreshToken: "r", SID: "s"}); !errors.Is(err, ErrNotSignedIn) {
+	if err := f.SaveIfSession(testIssuer, Session{RefreshToken: "r", SID: "s", Key: testKey}); !errors.Is(err, ErrNotSignedIn) {
 		t.Errorf("SaveIfSession: %v", err)
 	}
 	if err := f.Delete(testIssuer); !errors.Is(err, ErrNotSignedIn) {
 		t.Errorf("Delete: %v", err)
 	}
-	if err := f.Save(testIssuer, Session{RefreshToken: "r", SID: "s"}); err == nil || errors.Is(err, ErrNotSignedIn) ||
+	if err := f.Save(testIssuer, Session{RefreshToken: "r", SID: "s", Key: testKey}); err == nil || errors.Is(err, ErrNotSignedIn) ||
 		!strings.HasPrefix(err.Error(), "no user config directory for the sign-in file: ") {
 		t.Errorf("Save: %v", err)
 	}
 	k := newKeyStore()
-	k.m[testIssuer] = Session{RefreshToken: "r", SID: "s"}
+	k.m[testIssuer] = Session{RefreshToken: "r", SID: "s", Key: testKey}
 	if s, err := NewFallbackStore(k, f, &strings.Builder{}).Load(testIssuer); err != nil || s.SID != "s" {
 		t.Errorf("FallbackStore Load = %v, %v: the keychain login is hidden", s, err)
 	}
@@ -287,7 +292,7 @@ func TestFileStore_IOErrors(t *testing.T) {
 	t.Cleanup(func() {
 		_ = filepath.Walk(root, func(p string, _ os.FileInfo, _ error) error { return os.Chmod(p, 0o700) }) //nolint:gosec // a test directory, made read-only and back
 	})
-	s := Session{RefreshToken: "r", SID: "s"}
+	s := Session{RefreshToken: "r", SID: "s", Key: testKey}
 
 	locked := filepath.Join(root, "locked")
 	f := NewFileStoreIn(locked)
@@ -340,7 +345,7 @@ func TestFileStore_Modes(t *testing.T) {
 		t.Fatal(err)
 	}
 	f := NewFileStoreIn(dir)
-	s := Session{RefreshToken: "r", SID: "s"}
+	s := Session{RefreshToken: "r", SID: "s", Key: testKey}
 	if err := f.Save(testIssuer, s); err != nil {
 		t.Fatal(err)
 	}
@@ -350,7 +355,7 @@ func TestFileStore_Modes(t *testing.T) {
 	if err := os.Chmod(f.Path(testIssuer), 0o644); err != nil { //nolint:gosec // a file opened up on purpose
 		t.Fatal(err)
 	}
-	if err := f.Save(testIssuer, Session{RefreshToken: "r2", SID: "s2"}); err != nil {
+	if err := f.Save(testIssuer, Session{RefreshToken: "r2", SID: "s2", Key: testKey}); err != nil {
 		t.Fatal(err)
 	}
 	if fi, _ := os.Stat(f.Path(testIssuer)); fi.Mode().Perm() != 0o600 {
@@ -366,7 +371,7 @@ func TestFileStore_FailedWriteLeavesNoTemp(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(f.Path(testIssuer), "x"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.write(testIssuer, Session{RefreshToken: "r", SID: "s"}); err == nil ||
+	if err := f.write(testIssuer, Session{RefreshToken: "r", SID: "s", Key: testKey}); err == nil ||
 		!strings.HasPrefix(err.Error(), "cannot write the sign-in file: ") {
 		t.Errorf("write: %v", err)
 	}

@@ -13,9 +13,9 @@ import (
 // TestRevoke ends the session of the refresh token (L7).
 func TestRevoke(t *testing.T) {
 	iss := testutil.NewIssuer(t)
-	rt, sid := iss.Local.NewSession()
+	rt, sid := iss.Local.NewSession(testKey.Thumbprint())
 	// The default client reaches the plain-HTTP fake.
-	r := Realm{Contour: Contour{Name: "test", Issuer: iss.URL()}}
+	r := Realm{Contour: Contour{Name: "test", Issuer: iss.URL()}}.WithKey(testKey)
 	if err := r.Revoke(context.Background(), rt); err != nil {
 		t.Fatal(err)
 	}

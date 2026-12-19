@@ -6,13 +6,21 @@ package testutil
 // revoke_refresh_token=false: a session keeps its sid across refreshes,
 // every refresh rotates the refresh token, an older refresh token of a live
 // session stays valid, and revoking a refresh token ends its session only.
-// The tokens are Bearer tokens; a request with a sender-constraint proof
-// header fails the test (issuer.go).
+//
+// With RequireDPoP (the default, as the client is configured with
+// dpop.bound.access.tokens=true) every grant and revocation needs a valid
+// DPoP proof (RFC 9449); the code grant binds the session to the proof's key
+// (jkt), and a refresh with a proof of another key is invalid_grant, as
+// Keycloak 26 answers. Keycloak's revocation endpoint checks no binding; the
+// fake does, so that a test sees which key a revocation used.
 
 import (
+	"crypto"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
+	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
@@ -21,6 +29,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/go-jose/go-jose/v4"
 	"github.com/google/uuid"
 )
 
@@ -45,6 +54,16 @@ type LocalClient struct {
 	// Deny, when set, is the error the authorization endpoint redirects
 	// with instead of a code.
 	Deny atomic.Value // string
+	// RequireDPoP makes every grant and revocation need a DPoP proof and
+	// binds the tokens to its key; on by default. Off, proofs are ignored
+	// and the tokens are Bearer tokens.
+	RequireDPoP atomic.Bool
+	// NonceOnce makes the next DPoP request without the issuer's nonce
+	// answer 400 use_dpop_nonce with a DPoP-Nonce header; the nonce is then
+	// required.
+	NonceOnce atomic.Bool
+	// NonceDemands counts the use_dpop_nonce answers.
+	NonceDemands atomic.Int32
 
 	i *Issuer
 
@@ -54,6 +73,10 @@ type LocalClient struct {
 	codes    map[string]pendingCode
 	refresh  map[string]string // refresh token → sid
 	alive    map[string]bool   // sid → session not ended
+	jkt      map[string]string // sid → thumbprint of the key the session is bound to
+	jtis     map[string]bool   // jti of the proofs seen
+	nonce    string            // the nonce demanded, "" before
+	lastJKT  string            // jkt of the last proof accepted
 	issued   map[string]bool   // access tokens
 	lastAuth url.Values
 }
@@ -82,6 +105,8 @@ func (l *LocalClient) init(i *Issuer) {
 	l.i = i
 	l.uid = UserUID
 	l.codes, l.refresh, l.alive, l.issued = map[string]pendingCode{}, map[string]string{}, map[string]bool{}, map[string]bool{}
+	l.jkt, l.jtis = map[string]string{}, map[string]bool{}
+	l.RequireDPoP.Store(true)
 }
 
 // Shape sets the shape of the tokens of the next grants.
@@ -131,14 +156,31 @@ func (l *LocalClient) ExpireSessions() {
 	}
 }
 
-// NewSession starts a session as a sign-in would, without the browser, and
-// returns its refresh token and sid.
-func (l *LocalClient) NewSession() (refreshToken, sid string) {
+// NewSession starts a session bound to the DPoP key of thumbprint jkt as a
+// sign-in would, without the browser, and returns its refresh token and
+// sid.
+func (l *LocalClient) NewSession(jkt string) (refreshToken, sid string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	sid = uuid.NewString()
 	l.alive[sid] = true
+	l.jkt[sid] = jkt
 	return l.refreshToken(sid, "Offline"), sid
+}
+
+// Bound is the thumbprint of the key session sid is bound to.
+func (l *LocalClient) Bound(sid string) string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.jkt[sid]
+}
+
+// LastProofKey is the thumbprint of the key of the last DPoP proof the
+// fake accepted.
+func (l *LocalClient) LastProofKey() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.lastJKT
 }
 
 // authorize answers the authorization endpoint: it checks the request a
@@ -189,6 +231,10 @@ func (l *LocalClient) token(w http.ResponseWriter, r *http.Request) {
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	jkt, ok := l.checkProof(w, r)
+	if !ok {
+		return
+	}
 	var sid string
 	switch f.Get("grant_type") {
 	case "authorization_code":
@@ -204,11 +250,16 @@ func (l *LocalClient) token(w http.ResponseWriter, r *http.Request) {
 			sid = uuid.NewString()
 		}
 		l.alive[sid] = true
+		l.jkt[sid] = jkt
 		l.CodeGrants.Add(1)
 	default:
 		sid = l.refresh[f.Get("refresh_token")]
 		if !l.alive[sid] {
 			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_grant", "error_description": "Session not active"})
+			return
+		}
+		if !l.boundTo(sid, jkt) {
+			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_grant", "error_description": "DPoP proof and token binding verification failed"})
 			return
 		}
 		l.Refreshes.Add(1)
@@ -225,10 +276,15 @@ func (l *LocalClient) answer(sid string) map[string]any {
 		"iat": now.Unix(), "exp": now.Add(l.i.Lifetime).Unix(),
 		"companyGlobalId": l.i.Company.String(), "uid": l.uid, "email": UserEmail, "jti": uuid.NewString(),
 	}
+	tokenType := "Bearer"
+	if l.RequireDPoP.Load() {
+		tokenType = "DPoP"
+		claims["cnf"] = map[string]string{"jkt": l.jkt[sid]}
+	}
 	delete(claims, l.shape.Omit)
 	access := l.i.sign(l.i.key, claims)
 	l.issued[access] = true
-	out := map[string]any{"access_token": access, "expires_in": int(l.i.Lifetime.Seconds()), "token_type": "Bearer",
+	out := map[string]any{"access_token": access, "expires_in": int(l.i.Lifetime.Seconds()), "token_type": tokenType,
 		"scope": "openid offline_access email profile"}
 	if !l.shape.NoRefresh {
 		typ := l.shape.RefreshTyp
@@ -270,12 +326,100 @@ func (l *LocalClient) revoke(w http.ResponseWriter, r *http.Request) {
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	jkt, ok := l.checkProof(w, r)
+	if !ok {
+		return
+	}
 	sid, known := l.refresh[r.PostForm.Get("token")]
+	if known && !l.boundTo(sid, jkt) {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_grant", "error_description": "DPoP proof and token binding verification failed"})
+		return
+	}
 	if known && l.alive[sid] {
 		l.alive[sid] = false
 		l.Revokes.Add(1)
 	}
 	w.WriteHeader(http.StatusOK)
+}
+
+// boundTo reports whether session sid may be used with a proof of key jkt.
+// l.mu is held.
+func (l *LocalClient) boundTo(sid, jkt string) bool {
+	return !l.RequireDPoP.Load() || l.jkt[sid] == jkt
+}
+
+// checkProof checks the DPoP proof of r when RequireDPoP is on and returns
+// its key's thumbprint; when the proof is missing or wrong it answers r
+// (400 invalid_request as Keycloak, or use_dpop_nonce) and returns false.
+// l.mu is held.
+func (l *LocalClient) checkProof(w http.ResponseWriter, r *http.Request) (string, bool) {
+	if !l.RequireDPoP.Load() {
+		return "", true
+	}
+	c, jkt, err := l.verifyProof(r)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_request", "error_description": err.Error()})
+		return "", false
+	}
+	if l.NonceOnce.Load() && (l.nonce == "" || c.Nonce != l.nonce) {
+		if l.nonce == "" {
+			l.nonce = randomToken()
+		}
+		l.NonceDemands.Add(1)
+		w.Header().Set("DPoP-Nonce", l.nonce)
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "use_dpop_nonce", "error_description": "Authorization server requires nonce in DPoP proof"})
+		return "", false
+	}
+	l.jtis[c.JTI] = true
+	l.lastJKT = jkt
+	return jkt, true
+}
+
+// proofClaims are the claims of a DPoP proof.
+type proofClaims struct {
+	JTI   string `json:"jti"`
+	HTM   string `json:"htm"`
+	HTU   string `json:"htu"`
+	IAT   int64  `json:"iat"`
+	Nonce string `json:"nonce"`
+}
+
+// verifyProof verifies the DPoP proof of r (RFC 9449 section 4.3): one
+// ES256 JWS of type dpop+jwt, signed by the JWK in its header, for r's
+// method and URL, issued within a minute, not seen before. It returns its
+// claims and its key's thumbprint. l.mu is held.
+func (l *LocalClient) verifyProof(r *http.Request) (proofClaims, string, error) {
+	var c proofClaims
+	values := r.Header.Values("DPoP")
+	if len(values) != 1 {
+		return c, "", errors.New("DPoP proof is missing")
+	}
+	jws, err := jose.ParseSignedCompact(values[0], []jose.SignatureAlgorithm{jose.ES256})
+	if err != nil || len(jws.Signatures) != 1 {
+		return c, "", errors.New("DPoP proof is not an ES256 JWS")
+	}
+	h := jws.Signatures[0].Protected
+	if h.ExtraHeaders[jose.HeaderType] != "dpop+jwt" || h.JSONWebKey == nil || !h.JSONWebKey.IsPublic() {
+		return c, "", errors.New("DPoP proof has no type dpop+jwt or no public jwk")
+	}
+	payload, err := jws.Verify(h.JSONWebKey)
+	if err != nil {
+		return c, "", errors.New("DPoP proof signature does not verify")
+	}
+	if json.Unmarshal(payload, &c) != nil {
+		return c, "", errors.New("DPoP proof claims unreadable")
+	}
+	now := time.Now()
+	switch {
+	case c.HTM != r.Method || c.HTU != "http://"+r.Host+r.URL.Path:
+		return c, "", errors.New("DPoP proof is for another request")
+	case c.IAT < now.Add(-time.Minute).Unix() || c.IAT > now.Add(time.Minute).Unix():
+		return c, "", errors.New("DPoP proof iat out of range")
+	case c.JTI == "" || l.jtis[c.JTI]:
+		return c, "", errors.New("DPoP proof replayed")
+	}
+	sum, _ := h.JSONWebKey.Thumbprint(crypto.SHA256)
+	return c, base64.RawURLEncoding.EncodeToString(sum), nil
 }
 
 // randomToken is a random opaque value.

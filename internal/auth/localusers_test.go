@@ -32,8 +32,8 @@ func newLocal(t *testing.T, s config.Settings) *local {
 	iss.Company = g.Company
 	g.Accept = iss.Local.Issued
 	st := newMemStore()
-	rt, sid := iss.Local.NewSession()
-	st.set(iss.URL(), Session{RefreshToken: rt, SID: sid})
+	rt, sid := iss.Local.NewSession(testKey.Thumbprint())
+	st.set(iss.URL(), Session{RefreshToken: rt, SID: sid, Key: testKey})
 	realm := oauth.Realm{Contour: oauth.Contour{Name: "test", Issuer: iss.URL(), APIURL: g.BaseURL()}, HTTP: iss.Client()}
 	return &local{iss: iss, g: g, store: st, dir: NewLocalUsers(NewUserTokens(realm, st, &strings.Builder{}), s, g.Client())}
 }
@@ -171,8 +171,8 @@ func TestLocalUsers_OtherUser(t *testing.T) {
 		t.Fatal(err)
 	}
 	l.iss.Local.SetUser("9999")
-	rt, sid := l.iss.Local.NewSession()
-	l.store.set(l.iss.URL(), Session{RefreshToken: rt, SID: sid})
+	rt, sid := l.iss.Local.NewSession(testKey.Thumbprint())
+	l.store.set(l.iss.URL(), Session{RefreshToken: rt, SID: sid, Key: testKey})
 	tok, _ := l.dir.tokens.Token(context.Background())
 	l.dir.tokens.Invalidate(tok)
 	if err := l.scoped(l.g.Project); err != nil || l.g.ProjectReads.Load() != 2 {

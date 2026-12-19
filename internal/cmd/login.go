@@ -31,7 +31,7 @@ The sign-in is for the contour --contour names, else the current context's
 (emma CLI v3 config), else prod. It opens the contour's portal sign-in
 page in the browser (--no-browser only prints its URL) and waits for the
 answer on a loopback port. What is kept is the refresh token of the sign-in,
-` + keptIn() + `;
+and the DPoP key the issuer bound it to, ` + keptIn() + `;
 emma-mcp logout removes it.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -167,16 +167,17 @@ func (a *App) login(ctx context.Context, tg target, open func(string) error) err
 			err, emma.EnvClientID, emma.EnvClientSecret)
 	}
 	realm := oauth.Realm{Contour: c, HTTP: a.HTTPClient}
-	t, err := realm.Login(ctx, oauth.LoginOptions{Open: open, Out: a.Stderr, Timeout: a.LoginTimeout})
+	key := oauth.NewKey()
+	t, err := realm.WithKey(key).Login(ctx, oauth.LoginOptions{Open: open, Out: a.Stderr, Timeout: a.LoginTimeout})
 	if err != nil {
 		return err
 	}
-	if err := t.Usable(); err != nil {
-		a.revoke(ctx, realm, t.Refresh, "the refused sign-in")
+	signIn := auth.Session{RefreshToken: t.Refresh, SID: t.SID, Key: key}
+	if err := usable(t, c); err != nil {
+		a.revoke(ctx, realm, signIn, "the refused sign-in")
 		return err
 	}
 	olds := store.Sessions(c.Issuer)
-	signIn := auth.Session{RefreshToken: t.Refresh, SID: t.SID}
 	if err := store.Save(c.Issuer, signIn); err != nil {
 		// A failed save leaves the store as it was (unless a keychain write
 		// that timed out lands later), so the sign-ins read
@@ -186,13 +187,13 @@ func (a *App) login(ctx context.Context, tg target, open func(string) error) err
 		// failed may not answer; a keychain that failed to put its entry
 		// back can keep t behind the file entry until the next login.
 		if !endsOneOf(t.SID, olds...) {
-			a.revoke(ctx, realm, t.Refresh, "the sign-in that could not be stored")
+			a.revoke(ctx, realm, signIn, "the sign-in that could not be stored")
 		}
 		return fmt.Errorf("could not store the sign-in: %w", err)
 	}
 	for _, old := range olds {
 		if !endsOneOf(old.SID, signIn) {
-			a.revoke(ctx, realm, old.RefreshToken, "the previous sign-in")
+			a.revoke(ctx, realm, old, "the previous sign-in")
 		}
 	}
 	_, _ = fmt.Fprintf(a.Stdout, "Signed in as %s (%s)\n", t.Identity().Email, c.Issuer)
@@ -216,6 +217,20 @@ func endsOneOf(sid string, sessions ...auth.Session) bool {
 	return false
 }
 
+// usable says why the sign-in t to contour c cannot be kept, or nil: the
+// login guard of [oauth.Tokens.Usable], and a refresh token the issuer
+// bound to the login's DPoP key.
+func usable(t oauth.Tokens, c oauth.Contour) error {
+	if err := t.Usable(); err != nil {
+		return err
+	}
+	if !t.DPoPBound() {
+		return fmt.Errorf("the issuer did not bind the login to a DPoP key (token_type %q): %s on %s must require DPoP-bound tokens",
+			t.TokenType, oauth.ClientID, c.Name)
+	}
+	return nil
+}
+
 // logout revokes and removes the stored sign-in of the contour. Not being
 // signed in is no error.
 func (a *App) logout(ctx context.Context, tg target) error {
@@ -236,7 +251,7 @@ func (a *App) logout(ctx context.Context, tg target) error {
 	// an unreadable entry has none, and the entry is still removed.
 	realm := oauth.Realm{Contour: c, HTTP: a.HTTPClient}
 	for _, s := range store.Sessions(c.Issuer) {
-		a.revoke(ctx, realm, s.RefreshToken, "the sign-in")
+		a.revoke(ctx, realm, s, "the sign-in")
 	}
 	err = store.Delete(c.Issuer)
 	switch {
@@ -254,10 +269,10 @@ func (a *App) logout(ctx context.Context, tg target) error {
 // answer must not hold up a logout.
 const revokeBudget = 10 * time.Second
 
-// revoke revokes refreshToken, best effort: a failure is one line on
-// stderr.
-func (a *App) revoke(ctx context.Context, realm oauth.Realm, refreshToken, what string) {
-	if refreshToken == "" {
+// revoke revokes the refresh token of s with a DPoP proof of its key, best
+// effort: a failure is one line on stderr.
+func (a *App) revoke(ctx context.Context, realm oauth.Realm, s auth.Session, what string) {
+	if s.RefreshToken == "" {
 		return
 	}
 	budget := a.RevokeTimeout
@@ -266,7 +281,7 @@ func (a *App) revoke(ctx context.Context, realm oauth.Realm, refreshToken, what 
 	}
 	ctx, cancel := context.WithTimeout(ctx, budget)
 	defer cancel()
-	if err := realm.Revoke(ctx, refreshToken); err != nil {
+	if err := realm.WithKey(s.Key).Revoke(ctx, s.RefreshToken); err != nil {
 		a.note("could not revoke %s: %v", what, err)
 	}
 }

@@ -8,6 +8,17 @@ changes.
 
 ## Unreleased
 
+- Behaviour change: the local login uses DPoP (RFC 9449) again, as the
+  client `emma-mcp-local` now requires DPoP-bound tokens. Each
+  `emma-mcp login` makes its own P-256 key, and every request to the issuer
+  (code exchange, refresh, revocation by `logout` and `login`) carries a
+  proof of it; a login the issuer answers with a Bearer token fails and
+  keeps nothing. The key is kept with the refresh token, in the keychain
+  entry and in the sign-in file alike, which become version 3
+  (`dpop_key`). An entry written by an earlier build (version 2, no key)
+  is unreadable: run `emma-mcp login` again. Calls to the emma API are
+  unchanged (Bearer). `github.com/go-jose/go-jose/v4` is a direct
+  dependency again.
 - Behaviour change: `emma-mcp login` signs in on the portal's own sign-in
   page (`https://portal.emma.ms`, `https://portal.<contour>.emma.ms`: email
   and password, Google, GitHub, Microsoft) instead of a page served on the

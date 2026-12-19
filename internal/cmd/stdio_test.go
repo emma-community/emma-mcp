@@ -18,6 +18,9 @@ import (
 	"github.com/emma-community/emma-mcp/internal/testutil"
 )
 
+// testKey is the DPoP key of the test sessions.
+var testKey = oauth.NewKey()
+
 // memStore is an in-memory keychain; loadErr, saveErr and deleteErr, when
 // set, are what its calls answer instead (deleteErr also for taking a
 // login back out: DeleteIfSession, ReplaceIfSession). lockAfterSave, when set, becomes
@@ -189,8 +192,8 @@ func (s *stand) config(yaml string) {
 
 // signIn stores a live session for contour "test" and returns its sid.
 func (s *stand) signIn() string {
-	rt, sid := s.iss.Local.NewSession()
-	_ = s.store.Save(s.test.Issuer, auth.Session{RefreshToken: rt, SID: sid})
+	rt, sid := s.iss.Local.NewSession(testKey.Thumbprint())
+	_ = s.store.Save(s.test.Issuer, auth.Session{RefreshToken: rt, SID: sid, Key: testKey})
 	return sid
 }
 
