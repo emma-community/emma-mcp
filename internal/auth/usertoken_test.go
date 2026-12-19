@@ -55,6 +55,13 @@ func (m *memStore) Load(issuer string) (Session, error) {
 	return s, nil
 }
 
+func (m *memStore) Sessions(issuer string) []Session {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	s, ok := m.entries[issuer]
+	return sessionOf(s, map[bool]error{true: nil, false: ErrNotSignedIn}[ok])
+}
+
 func (m *memStore) Save(issuer string, s Session) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -116,9 +123,6 @@ func (m *memStore) get(issuer string) (Session, bool) {
 	return s, ok
 }
 
-// testKey is the DPoP key of the test sessions.
-var testKey = oauth.NewKey()
-
 func testRealm(iss *testutil.Issuer) oauth.Realm {
 	return oauth.Realm{Contour: oauth.Contour{Name: "test", Issuer: iss.URL()}, HTTP: iss.Client()}
 }
@@ -129,8 +133,8 @@ func signedIn(t *testing.T) (*testutil.Issuer, *memStore, *UserTokens, *bytes.Bu
 	t.Helper()
 	iss := testutil.NewIssuer(t)
 	st := newMemStore()
-	rt, sid := iss.Local.NewSession(testKey.Thumbprint())
-	st.set(iss.URL(), Session{RefreshToken: rt, SID: sid, Key: testKey})
+	rt, sid := iss.Local.NewSession()
+	st.set(iss.URL(), Session{RefreshToken: rt, SID: sid})
 	var warn bytes.Buffer
 	return iss, st, NewUserTokens(testRealm(iss), st, &syncWriter{w: &warn}), &warn
 }
@@ -257,8 +261,8 @@ func TestUserTokens_LaterLogin(t *testing.T) {
 	if _, err := u.Token(context.Background()); errclass.Of(err) != errclass.Auth {
 		t.Fatalf("before login: %v", err)
 	}
-	rt, sid := iss.Local.NewSession(testKey.Thumbprint())
-	st.set(iss.URL(), Session{RefreshToken: rt, SID: sid, Key: testKey})
+	rt, sid := iss.Local.NewSession()
+	st.set(iss.URL(), Session{RefreshToken: rt, SID: sid})
 	tok, err := u.Token(context.Background())
 	if err != nil {
 		t.Fatalf("after login: %v", err)
@@ -346,10 +350,10 @@ func TestUserTokens_Adopt(t *testing.T) {
 			if tc.expired {
 				iss.Local.ExpireSessions() // before the new login: only the old one ends
 			}
-			rt, sid := iss.Local.NewSession(testKey.Thumbprint())
+			rt, sid := iss.Local.NewSession()
 			newLogin := func(m *memStore, n int) {
 				if n == 1 {
-					m.set(iss.URL(), Session{RefreshToken: rt, SID: sid, Key: testKey})
+					m.set(iss.URL(), Session{RefreshToken: rt, SID: sid})
 				}
 			}
 			if tc.expired {
@@ -373,8 +377,8 @@ func TestUserTokens_Adopt(t *testing.T) {
 func TestUserTokens_AdoptTwice(t *testing.T) {
 	iss, st, u, _ := signedIn(t)
 	st.onSave = func(m *memStore, _ int) {
-		rt, sid := iss.Local.NewSession(testKey.Thumbprint())
-		m.set(iss.URL(), Session{RefreshToken: rt, SID: sid, Key: testKey})
+		rt, sid := iss.Local.NewSession()
+		m.set(iss.URL(), Session{RefreshToken: rt, SID: sid})
 	}
 	_, err := u.Token(context.Background())
 	if errclass.Of(err) != errclass.Auth || !strings.Contains(err.Error(), "changed twice") || st.saves != 0 {
@@ -406,8 +410,8 @@ func TestUserTokens_LogoutDuringRefresh(t *testing.T) {
 func TestUserTokens_ChangedUnreadable(t *testing.T) {
 	iss, st, u, _ := signedIn(t)
 	st.onSave = func(m *memStore, _ int) {
-		rt, sid := iss.Local.NewSession(testKey.Thumbprint())
-		m.set(iss.URL(), Session{RefreshToken: rt, SID: sid, Key: testKey})
+		rt, sid := iss.Local.NewSession()
+		m.set(iss.URL(), Session{RefreshToken: rt, SID: sid})
 	}
 	st.loadErr = func(n int) error {
 		if n == 2 {

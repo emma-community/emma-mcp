@@ -8,6 +8,33 @@ changes.
 
 ## Unreleased
 
+- Behaviour change: `emma-mcp login` signs in on the portal's own sign-in
+  page (`https://portal.emma.ms`, `https://portal.<contour>.emma.ms`: email
+  and password, Google, GitHub, Microsoft) instead of a page served on the
+  loopback port, then goes on to the `emma-mcp-local` authorization request
+  carried in the `mcp_next` parameter. It needs a portal that carries
+  `mcp_next` through the sign-in; without one the login times out with
+  nothing stored, and the error says so. The loopback server answers
+  `GET /callback` only (a HEAD request is 404 and does not use up the
+  callback). `--no-browser` prints the portal URL. The browser must reach
+  the loopback port of the machine where `login` runs: over SSH or in a
+  container, forward that port.
+- `emma-mcp logout` and `emma-mcp login` revoke every readable sign-in of the
+  contour (a file entry and a keychain entry can both exist), not only the
+  one in use. A net error other than a failed dial no longer counts as "no
+  keychain".
+
+- Behaviour change: `emma-mcp login` works on a machine with no system keychain (headless Linux, WSL,
+  containers: no D-Bus session or no Secret Service; an entry too big for
+  the platform's keychain), where a browser can reach the loopback port (the
+  file is no way to sign in with no browser on the machine): the sign-in is then kept in a file readable by
+  your user only, in `<user config dir>/emma-mcp/logins`, with a warning
+  on stderr, the way `gh` and `gcloud` do. A sign-in in the keychain is
+  used as before; a later login that reaches the keychain removes the
+  file, and `emma-mcp logout` removes both. A keychain that is there but
+  locked, gives no answer or refuses still stops `login` and `logout`
+  with its error, and nothing goes to the file. A sign-in file that cannot
+  be read is reported as `cannot read the stored sign-in (<path>)`.
 - The repository is public. Its history starts here; the earlier,
   private history is not part of it.
 - emma-go-sdk-v3 v0.4.0 → v0.5.0, the SDK's first public release. Building
@@ -18,6 +45,12 @@ changes.
   private repositories, internal hosts or internal planning; comments, help
   text and test fixtures no longer do. The `--resource-url` examples now use
   `https://mcp.example.com/mcp`. No tool, argument or output changes.
+- Behaviour change: the local login no longer uses DPoP. Code exchange,
+  refresh and revocation are plain Bearer token requests, and the keychain
+  entry (version 2) holds only the refresh token and its session id.
+  Sign-ins made with a development build need a new `emma-mcp login`: their
+  entry (version 1, with a `dpop_key`) is unreadable.
+  `github.com/go-jose/go-jose/v4` is no longer a direct dependency.
 - emma-go-sdk-v3 v0.3.0 → v0.4.0. The outputSchema of `emma_instance_get`
   and `emma_instances_list` gains `configurationLinks` (the instance's
   configuration links, as the broker gives them); nothing else in
@@ -99,18 +132,12 @@ changes.
   `contour`, else prod; a custom API URL needs `--contour`), `--config`,
   `--no-browser`. Calls to the issuer time out after 30 s; a best-effort
   revocation after 10 s.
-  Only the refresh token, its session id and its DPoP key are kept, in the
+  Only the refresh token and its session id are kept, in the
   system keychain
   (service `emma-mcp`, account = issuer URL, via
   `github.com/zalando/go-keyring`); logout and a new login revoke the old
   sign-in. New direct dependencies: `golang.org/x/oauth2` (was indirect) and
   `github.com/zalando/go-keyring` (with `godbus/dbus` and `wincred`).
-- The local login is DPoP-bound (RFC 9449): each login has its own P-256 key,
-  kept with the refresh token in the keychain entry (`dpop_key`), and every
-  request to the issuer carries a proof of it, with one retry on a
-  `use_dpop_nonce` demand. An entry without the key is unreadable (run
-  `emma-mcp login` again); a login the issuer does not bind to the key fails.
-  `github.com/go-jose/go-jose/v4` becomes a direct dependency (was indirect).
 - `emma-mcp stdio` acts as the signed-in user, with the remote-mode tool set
   (`project` argument, `emma_projects_list`), unless service-app
   credentials are set in the environment, a context is named, or no login is

@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -13,28 +14,52 @@ import (
 	"github.com/emma-community/emma-mcp/internal/testutil"
 )
 
-// testKey is the DPoP key of the test logins.
-var testKey = NewKey()
+// testPortal is the portal URL of the fake contour: nothing listens there, a
+// test browser never loads it.
+const testPortal = "https://portal.test.emma.ms"
 
-// testRealm is the realm of the fake issuer, with the proofs of testKey.
+// signInLine matches the sign-in URL of a login, alone on a line.
+var signInLine = regexp.MustCompile(`(?m)^  (\S+)$`)
+
+// testRealm is the realm of the fake issuer.
 func testRealm(iss *testutil.Issuer) Realm {
-	return Realm{Contour: Contour{Name: "test", Issuer: iss.URL()}, HTTP: iss.Client()}.WithKey(testKey)
+	return Realm{Contour: Contour{Name: "test", Issuer: iss.URL(), PortalURL: testPortal}, HTTP: iss.Client()}
 }
 
-// browser plays the user's browser: it opens the sign-in URL, follows the
-// issuer's redirect to the loopback callback and keeps what it saw.
+// nextOf is the authorization request a sign-in URL carries: the URL is the
+// portal's /auth/signin and has the one parameter mcp_next.
+func nextOf(t *testing.T, signIn string) string {
+	t.Helper()
+	u, err := url.Parse(signIn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u.Scheme+"://"+u.Host != testPortal || u.Path != "/auth/signin" || len(u.Query()) != 1 || len(u.Query()["mcp_next"]) != 1 {
+		t.Fatalf("sign-in URL %q: want %s/auth/signin with the one parameter mcp_next", signIn, testPortal)
+	}
+	return u.Query().Get("mcp_next")
+}
+
+// browser plays the user's browser: the portal has signed the user in, so it
+// follows the mcp_next of the sign-in URL to the issuer, follows the
+// issuer's redirect to the callback and keeps what it saw.
 type browser struct {
-	t    *testing.T
-	mu   sync.Mutex
-	urls []string // every URL it requested
-	page string   // the callback page
-	done chan struct{}
+	t      *testing.T
+	mu     sync.Mutex
+	opened string   // the URL it was asked to open
+	urls   []string // every redirect it followed
+	page   string   // the callback page
+	done   chan struct{}
 }
 
 func newBrowser(t *testing.T) *browser { return &browser{t: t, done: make(chan struct{})} }
 
-// open is LoginOptions.Open: the browser loads the page in the background.
+// open is LoginOptions.Open: the browser follows mcp_next in the background.
 func (b *browser) open(u string) error {
+	b.mu.Lock()
+	b.opened = u
+	b.mu.Unlock()
+	next := nextOf(b.t, u)
 	go func() {
 		defer close(b.done)
 		hc := &http.Client{CheckRedirect: func(req *http.Request, _ []*http.Request) error {
@@ -43,7 +68,7 @@ func (b *browser) open(u string) error {
 			b.mu.Unlock()
 			return nil
 		}}
-		req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, u, nil)
+		req, _ := http.NewRequestWithContext(context.Background(), http.MethodGet, next, nil)
 		resp, err := hc.Do(req)
 		if err != nil {
 			b.t.Errorf("browser: %v", err)
@@ -71,10 +96,11 @@ func (b *browser) code() string {
 	return ""
 }
 
-// callbackURL is the redirect URI and the state of the sign-in URL u.
-func callbackURL(t *testing.T, u string) (redirect, state string) {
+// callbackURL is the redirect URI and the state of the login whose sign-in
+// URL is signIn, read from the authorization request it carries.
+func callbackURL(t *testing.T, signIn string) (redirect, state string) {
 	t.Helper()
-	p, err := url.Parse(u)
+	p, err := url.Parse(nextOf(t, signIn))
 	if err != nil {
 		t.Fatal(err)
 	}

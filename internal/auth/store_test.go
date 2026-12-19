@@ -40,7 +40,7 @@ func offlineToken() string {
 func TestKeyringStore(t *testing.T) {
 	mockKeyring(t)
 	k := NewKeyringStore()
-	s := Session{RefreshToken: offlineToken(), SID: "sid-1", Key: testKey}
+	s := Session{RefreshToken: offlineToken(), SID: "sid-1"}
 	if err := k.Save(testIssuer, s); err != nil {
 		t.Fatal(err)
 	}
@@ -56,8 +56,7 @@ func TestKeyringStore(t *testing.T) {
 	if err := json.Unmarshal([]byte(raw), &fields); err != nil {
 		t.Fatal(err)
 	}
-	if len(fields) != 4 || fields["v"] != 1.0 || fields["sid"] != "sid-1" || fields["refresh_token"] != s.RefreshToken ||
-		fields["dpop_key"] != testKey.Encode() {
+	if len(fields) != 3 || fields["v"] != 2.0 || fields["sid"] != "sid-1" || fields["refresh_token"] != s.RefreshToken {
 		t.Errorf("entry fields %v", keys(fields))
 	}
 	if len(raw) > 2048 {
@@ -95,13 +94,12 @@ func TestKeyringStore_Entries(t *testing.T) {
 	}{
 		{`not json`, ErrUnreadable},
 		{`{"sid":"s","refresh_token":"r"}`, ErrUnreadable},
-		{`{"v":1,"refresh_token":"r"}`, ErrUnreadable},
-		{`{"v":1,"sid":"s"}`, ErrUnreadable},
-		{`{"v":2,"sid":"s","refresh_token":"r","dpop":"k"}`, ErrNewerLogin},
-		{`{"v":1,"sid":"s","refresh_token":"r","extra":true,"dpop_key":"` + testKey.Encode() + `"}`, nil},
+		{`{"v":2,"refresh_token":"r"}`, ErrUnreadable},
+		{`{"v":2,"sid":"s"}`, ErrUnreadable},
+		{`{"v":3,"sid":"s","refresh_token":"r"}`, ErrNewerLogin},
+		{`{"v":2,"sid":"s","refresh_token":"r","extra":true}`, nil},
+		{`{"v":0,"sid":"s","refresh_token":"r"}`, ErrUnreadable},
 		{`{"v":1,"sid":"s","refresh_token":"r"}`, ErrUnreadable},
-		{`{"v":1,"sid":"s","refresh_token":"r","dpop_key":""}`, ErrUnreadable},
-		{`{"v":1,"sid":"s","refresh_token":"r","dpop_key":"!!"}`, ErrUnreadable},
 		{`{"v":1,"sid":"s","refresh_token":"r","dpop_key":"AAAA"}`, ErrUnreadable},
 	} {
 		if err := keyring.Set("emma-mcp", testIssuer, tc.raw); err != nil {
@@ -114,6 +112,29 @@ func TestKeyringStore_Entries(t *testing.T) {
 	if ErrUnreadable.Error() != "stored login unreadable" ||
 		ErrNewerLogin.Error() != "stored login is from a newer emma-mcp" {
 		t.Error("AC8 texts changed")
+	}
+}
+
+// TestKeyringStore_Version1 is R7: an entry of an earlier build, which also
+// held a DPoP key, is unreadable with the hint to sign in again; that login
+// writes over it.
+func TestKeyringStore_Version1(t *testing.T) {
+	mockKeyring(t)
+	k := NewKeyringStore()
+	_ = keyring.Set("emma-mcp", testIssuer, `{"v":1,"sid":"s1","refresh_token":"r1","dpop_key":"AAAA"}`)
+	_, err := k.Load(testIssuer)
+	if !errors.Is(err, ErrUnreadable) {
+		t.Fatalf("Load = %v, want %v", err, ErrUnreadable)
+	}
+	if hint := StoreHint(err, "test").Error(); hint != "stored login unreadable: run `emma-mcp login --contour test`" {
+		t.Errorf("hint %q", hint)
+	}
+	s := Session{RefreshToken: "r2", SID: "s2"}
+	if err := k.Save(testIssuer, s); err != nil {
+		t.Fatalf("Save over version 1: %v", err)
+	}
+	if got, err := k.Load(testIssuer); err != nil || got != s {
+		t.Errorf("Load = %v, %v", got, err)
 	}
 }
 
@@ -142,7 +163,7 @@ func TestStoreHint(t *testing.T) {
 func TestKeyringStore_SaveIfSession(t *testing.T) {
 	mockKeyring(t)
 	k := NewKeyringStore()
-	s := Session{RefreshToken: "r2", SID: "s1", Key: testKey}
+	s := Session{RefreshToken: "r2", SID: "s1"}
 	if err := k.SaveIfSession(testIssuer, s); !errors.Is(err, ErrNotSignedIn) {
 		t.Errorf("no entry: %v", err)
 	}
@@ -153,8 +174,9 @@ func TestKeyringStore_SaveIfSession(t *testing.T) {
 		name, raw string
 		want      error
 	}{
-		{"other sid", `{"v":1,"sid":"s2","refresh_token":"r","dpop_key":"` + testKey.Encode() + `"}`, ErrOtherLogin},
-		{"newer", `{"v":2,"sid":"s1","refresh_token":"r"}`, ErrNewerLogin},
+		{"other sid", `{"v":2,"sid":"s2","refresh_token":"r"}`, ErrOtherLogin},
+		{"newer", `{"v":3,"sid":"s1","refresh_token":"r"}`, ErrNewerLogin},
+		{"version 1", `{"v":1,"sid":"s1","refresh_token":"r1","dpop_key":"AAAA"}`, ErrUnreadable},
 		{"unreadable", "garbage", ErrUnreadable},
 	} {
 		_ = keyring.Set("emma-mcp", testIssuer, tc.raw)
@@ -165,7 +187,7 @@ func TestKeyringStore_SaveIfSession(t *testing.T) {
 			t.Errorf("%s: the entry changed", tc.name)
 		}
 	}
-	_ = keyring.Set("emma-mcp", testIssuer, `{"v":1,"sid":"s1","refresh_token":"r1","dpop_key":"`+testKey.Encode()+`"}`)
+	_ = keyring.Set("emma-mcp", testIssuer, `{"v":2,"sid":"s1","refresh_token":"r1"}`)
 	if err := k.SaveIfSession(testIssuer, s); err != nil {
 		t.Fatalf("same sid: %v", err)
 	}
@@ -174,12 +196,117 @@ func TestKeyringStore_SaveIfSession(t *testing.T) {
 	}
 }
 
+// entryKeyring is a keychain backend holding at most one entry, raw (when
+// held), that it reads with getErr, writes with setErr and deletes with
+// deleteErr.
+type entryKeyring struct {
+	raw                       string
+	held                      bool
+	getErr, setErr, deleteErr error
+}
+
+func (e *entryKeyring) Get(string, string) (string, error) {
+	switch {
+	case e.getErr != nil:
+		return "", e.getErr
+	case !e.held:
+		return "", keyring.ErrNotFound
+	}
+	return e.raw, nil
+}
+
+func (e *entryKeyring) Set(_, _, raw string) error {
+	if e.setErr != nil {
+		return e.setErr
+	}
+	e.raw, e.held = raw, true
+	return nil
+}
+
+func (e *entryKeyring) Delete(string, string) error {
+	if e.deleteErr != nil {
+		return e.deleteErr
+	}
+	e.held = false
+	return nil
+}
+
+// TestKeyringStore_TakeBack: DeleteIfSession and ReplaceIfSession act only
+// when the entry holds the session itself (its sid and refresh token):
+// the one deletes it, the other writes the sign-in it replaced. Another
+// sid, another refresh token of the same sid (a login inside the same SSO
+// session), no entry, an entry that cannot be read or a keychain that does
+// not answer change nothing, and a delete or write the keychain refuses
+// after the read is that refusal.
+func TestKeyringStore_TakeBack(t *testing.T) {
+	const ours = `{"v":2,"sid":"sid-a","refresh_token":"ra"}`
+	s, prev := Session{RefreshToken: "ra", SID: "sid-a"}, Session{RefreshToken: "rp", SID: "sid-p"}
+	refused := errors.New("access denied")
+	for _, op := range []struct {
+		name     string
+		call     func(k *KeyringStore) error
+		wantHeld bool   // the entry is there after a take-back
+		wantRaw  string // and holds this
+	}{
+		{name: "DeleteIfSession", call: func(k *KeyringStore) error { return k.DeleteIfSession(testIssuer, s) }},
+		{
+			name: "ReplaceIfSession", call: func(k *KeyringStore) error { return k.ReplaceIfSession(testIssuer, s, prev) },
+			wantHeld: true, wantRaw: `{"v":2,"sid":"sid-p","refresh_token":"rp"}`,
+		},
+	} {
+		for _, tc := range []struct {
+			name     string
+			backend  *entryKeyring
+			wantErr  error
+			wantMsg  string // the error, when it is not a sentinel
+			wantHeld bool   // the entry is still there, unchanged
+		}{
+			{name: "same session", backend: &entryKeyring{raw: ours, held: true}},
+			{
+				name: "other sid, same refresh token", backend: &entryKeyring{raw: `{"v":2,"sid":"sid-b","refresh_token":"ra"}`, held: true},
+				wantErr: ErrOtherLogin, wantHeld: true,
+			},
+			{
+				name: "same sid, other refresh token", backend: &entryKeyring{raw: `{"v":2,"sid":"sid-a","refresh_token":"rb"}`, held: true},
+				wantErr: ErrOtherLogin, wantHeld: true,
+			},
+			{name: "other sid", backend: &entryKeyring{raw: `{"v":2,"sid":"sid-b","refresh_token":"rb"}`, held: true}, wantErr: ErrOtherLogin, wantHeld: true},
+			{name: "no entry", backend: &entryKeyring{}, wantErr: ErrNotSignedIn},
+			{name: "unreadable entry", backend: &entryKeyring{raw: "{not json", held: true}, wantErr: ErrUnreadable, wantHeld: true},
+			{name: "newer entry", backend: &entryKeyring{raw: `{"v":3,"sid":"sid-a"}`, held: true}, wantErr: ErrNewerLogin, wantHeld: true},
+			{
+				name: "no keychain", backend: &entryKeyring{raw: ours, held: true, getErr: keyring.ErrUnsupportedPlatform},
+				wantErr: ErrStoreUnavailable, wantHeld: true,
+			},
+			{
+				name: "refused after the read", backend: &entryKeyring{raw: ours, held: true, setErr: refused, deleteErr: refused},
+				wantErr: refused, wantMsg: "the keychain refused: access denied", wantHeld: true,
+			},
+		} {
+			t.Run(op.name+"/"+tc.name, func(t *testing.T) {
+				raw := tc.backend.raw
+				err := op.call(&KeyringStore{backend: tc.backend, timeout: time.Second})
+				if !errors.Is(err, tc.wantErr) || (tc.wantErr == nil) != (err == nil) || (tc.wantMsg != "" && err.Error() != tc.wantMsg) {
+					t.Errorf("%s = %v, want %v %q", op.name, err, tc.wantErr, tc.wantMsg)
+				}
+				wantHeld, wantRaw := tc.wantHeld, raw
+				if tc.wantErr == nil {
+					wantHeld, wantRaw = op.wantHeld, op.wantRaw
+				}
+				if tc.backend.held != wantHeld || (wantHeld && tc.backend.raw != wantRaw) {
+					t.Errorf("entry held %v, %q; want held %v, %q", tc.backend.held, tc.backend.raw, wantHeld, wantRaw)
+				}
+			})
+		}
+	}
+}
+
 // TestKeyringStore_NewerEntryKept: an entry of a newer format is neither
 // overwritten nor deleted; an unreadable one is replaced or deleted.
 func TestKeyringStore_NewerEntryKept(t *testing.T) {
 	mockKeyring(t)
 	k := NewKeyringStore()
-	const newer = `{"v":2,"sid":"s","refresh_token":"r"}`
+	const newer = `{"v":3,"sid":"s","refresh_token":"r"}`
 	_ = keyring.Set("emma-mcp", testIssuer, newer)
 	if err := k.Save(testIssuer, Session{RefreshToken: "r2", SID: "s2"}); !errors.Is(err, ErrNewerLogin) {
 		t.Errorf("Save over newer: %v", err)
@@ -192,7 +319,7 @@ func TestKeyringStore_NewerEntryKept(t *testing.T) {
 	}
 
 	_ = keyring.Set("emma-mcp", testIssuer, "garbage")
-	if err := k.Save(testIssuer, Session{RefreshToken: "r2", SID: "s2", Key: testKey}); err != nil {
+	if err := k.Save(testIssuer, Session{RefreshToken: "r2", SID: "s2"}); err != nil {
 		t.Errorf("Save over unreadable: %v", err)
 	}
 	if s, err := k.Load(testIssuer); err != nil || s.SID != "s2" {
@@ -225,6 +352,34 @@ func TestKeyringStore_Refused(t *testing.T) {
 }
 
 func second[T any](_ T, err error) error { return err }
+
+// TestKeyringStore_Sessions: the one session the keychain holds, none when
+// there is no entry, an unreadable one (version 1) or a keychain that
+// refuses.
+func TestKeyringStore_Sessions(t *testing.T) {
+	mockKeyring(t)
+	k := NewKeyringStore()
+	if got := k.Sessions(testIssuer); len(got) != 0 {
+		t.Errorf("no entry: %v", got)
+	}
+	s := Session{RefreshToken: "r", SID: "sid-1"}
+	if err := k.Save(testIssuer, s); err != nil {
+		t.Fatal(err)
+	}
+	if got := k.Sessions(testIssuer); len(got) != 1 || got[0] != s {
+		t.Errorf("Sessions = %v, want %v", got, s)
+	}
+	if err := keyring.Set("emma-mcp", testIssuer, `{"v":1,"sid":"x","refresh_token":"y"}`); err != nil {
+		t.Fatal(err)
+	}
+	if got := k.Sessions(testIssuer); len(got) != 0 {
+		t.Errorf("version 1 entry: %v", got)
+	}
+	keyring.MockInitWithError(errors.New("org.freedesktop.DBus.Error.ServiceUnknown"))
+	if got := k.Sessions(testIssuer); len(got) != 0 {
+		t.Errorf("refusing keychain: %v", got)
+	}
+}
 
 // slowKeyring answers after delay; setErr fails every Set.
 type slowKeyring struct {

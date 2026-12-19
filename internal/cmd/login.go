@@ -28,10 +28,10 @@ func (a *App) loginCmd() *cobra.Command {
 with your platform role, and needs no service app.
 
 The sign-in is for the contour --contour names, else the current context's
-(emma CLI v3 config), else prod. It opens the sign-in page in the browser
-(--no-browser only prints its URL) and waits for it on a loopback port. What
-is kept is the refresh token of the sign-in and the DPoP key the issuer bound
-it to, in the system keychain (service emma-mcp, one entry per contour);
+(emma CLI v3 config), else prod. It opens the contour's portal sign-in
+page in the browser (--no-browser only prints its URL) and waits for the
+answer on a loopback port. What is kept is the refresh token of the sign-in,
+` + keptIn() + `;
 emma-mcp logout removes it.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -57,7 +57,8 @@ func (a *App) logoutCmd() *cobra.Command {
 		Use:   "logout",
 		Short: "Sign out and forget the stored sign-in",
 		Long: `Sign out of emma: revoke the stored sign-in of the contour (--contour, else
-the current context's, else prod) and remove it from the system keychain.
+the current context's, else prod) and remove it from where it is kept:
+` + keptIn() + `.
 The stored sign-in is removed even when revoking fails.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -67,6 +68,16 @@ The stored sign-in is removed even when revoking fails.`,
 	c.Flags().StringVar(&contour, "contour", "", "dev, staging or prod (default: the current context's, else prod)")
 	c.Flags().StringVar(&configPath, "config", "", "config file of the default contour (default: $EMMA_CONFIG or ~/.emma/v3/config.yaml)")
 	return c
+}
+
+// keptIn says where the sign-in is kept, for the help of login and logout.
+func keptIn() string {
+	dir, err := auth.LoginsDir()
+	if err != nil {
+		dir = "<UserConfigDir>/emma-mcp/logins"
+	}
+	return "in the system keychain (service emma-mcp, one entry per contour), or, on a\n" +
+		"machine with no keychain, in a file readable only by your user\n(" + dir + ")"
 }
 
 // target is what login and logout act on: the --contour and --config
@@ -134,40 +145,55 @@ func (a *App) currentContext(path string) (config.Settings, error) {
 	return s, nil
 }
 
-// login signs the user in and stores the sign-in, in place of the one
+// login signs the user in and stores the sign-in, in place of the ones
 // stored before, which it then revokes. Nothing is stored when the sign-in
-// fails or its tokens are not usable.
+// fails or its tokens are not usable. A revocation ends the whole Keycloak
+// session: no token is revoked whose sid a sign-in still stored has.
 func (a *App) login(ctx context.Context, tg target, open func(string) error) error {
 	c, s, err := a.resolve(tg)
 	if err != nil {
 		return err
 	}
 	store := a.store()
-	old, err := store.Load(c.Issuer)
+	_, err = store.Load(c.Issuer)
 	switch {
+	case err == nil, errors.Is(err, auth.ErrNotSignedIn), errors.Is(err, auth.ErrUnreadable):
 	case errors.Is(err, auth.ErrNewerLogin):
 		return err
-	case err != nil && !errors.Is(err, auth.ErrNotSignedIn) && !errors.Is(err, auth.ErrUnreadable):
+	case errors.As(err, new(*auth.FileReadError)):
+		return err
+	default:
 		return fmt.Errorf("cannot use the system keychain (%w): use a service app instead, set %s and %s",
 			err, emma.EnvClientID, emma.EnvClientSecret)
 	}
 	realm := oauth.Realm{Contour: c, HTTP: a.HTTPClient}
-	key := oauth.NewKey()
-	keyed := realm.WithKey(key)
-	t, err := keyed.Login(ctx, oauth.LoginOptions{Open: open, Out: a.Stderr, Timeout: a.LoginTimeout})
+	t, err := realm.Login(ctx, oauth.LoginOptions{Open: open, Out: a.Stderr, Timeout: a.LoginTimeout})
 	if err != nil {
 		return err
 	}
-	if err := usable(t, c); err != nil {
-		a.revoke(ctx, keyed, t.Refresh, "the refused sign-in")
+	if err := t.Usable(); err != nil {
+		a.revoke(ctx, realm, t.Refresh, "the refused sign-in")
 		return err
 	}
-	if err := store.Save(c.Issuer, auth.Session{RefreshToken: t.Refresh, SID: t.SID, Key: key}); err != nil {
-		a.revoke(ctx, keyed, t.Refresh, "the sign-in that could not be stored")
+	olds := store.Sessions(c.Issuer)
+	signIn := auth.Session{RefreshToken: t.Refresh, SID: t.SID}
+	if err := store.Save(c.Issuer, signIn); err != nil {
+		// A failed save leaves the store as it was (unless a keychain write
+		// that timed out lands later), so the sign-ins read
+		// before are the ones stored: t is revoked unless it is inside the
+		// SSO session of one of them, which revoking it would end. The store
+		// is not read again after the failure, which a keychain that just
+		// failed may not answer; a keychain that failed to put its entry
+		// back can keep t behind the file entry until the next login.
+		if !endsOneOf(t.SID, olds...) {
+			a.revoke(ctx, realm, t.Refresh, "the sign-in that could not be stored")
+		}
 		return fmt.Errorf("could not store the sign-in: %w", err)
 	}
-	if old.RefreshToken != "" && old.SID != t.SID {
-		a.revoke(ctx, realm.WithKey(old.Key), old.RefreshToken, "the previous sign-in")
+	for _, old := range olds {
+		if !endsOneOf(old.SID, signIn) {
+			a.revoke(ctx, realm, old.RefreshToken, "the previous sign-in")
+		}
 	}
 	_, _ = fmt.Fprintf(a.Stdout, "Signed in as %s (%s)\n", t.Identity().Email, c.Issuer)
 	if a.Getenv(emma.EnvClientID) != "" || a.Getenv(emma.EnvClientSecret) != "" || s.ClientID != "" || s.ClientSecret != "" {
@@ -177,18 +203,17 @@ func (a *App) login(ctx context.Context, tg target, open func(string) error) err
 	return nil
 }
 
-// usable says why the sign-in t to contour c cannot be kept, or nil: the
-// login guard of [oauth.Tokens.Usable], and a refresh token the issuer
-// bound to the login's DPoP key.
-func usable(t oauth.Tokens, c oauth.Contour) error {
-	if err := t.Usable(); err != nil {
-		return err
+// endsOneOf reports whether revoking a refresh token of the SSO session sid
+// ends one of sessions: a revocation ends the whole Keycloak session, so
+// every sign-in of that sid with it (a login inside the SSO session of
+// another keeps its sid).
+func endsOneOf(sid string, sessions ...auth.Session) bool {
+	for _, s := range sessions {
+		if s.SID == sid {
+			return true
+		}
 	}
-	if !t.DPoPBound() {
-		return fmt.Errorf("the issuer did not bind the login to a DPoP key (token_type %q): %s on %s must require DPoP-bound tokens",
-			t.TokenType, oauth.ClientID, c.Name)
-	}
-	return nil
+	return false
 }
 
 // logout revokes and removes the stored sign-in of the contour. Not being
@@ -199,17 +224,26 @@ func (a *App) logout(ctx context.Context, tg target) error {
 		return err
 	}
 	store := a.store()
-	s, err := store.Load(c.Issuer)
+	_, err = store.Load(c.Issuer)
 	switch {
 	case errors.Is(err, auth.ErrNotSignedIn):
 		_, _ = fmt.Fprintf(a.Stdout, "Not signed in to %s\n", c.Issuer)
 		return nil
-	case err == nil:
-		a.revoke(ctx, oauth.Realm{Contour: c, HTTP: a.HTTPClient}.WithKey(s.Key), s.RefreshToken, "the sign-in")
-	case !errors.Is(err, auth.ErrUnreadable):
+	case err != nil && !errors.Is(err, auth.ErrUnreadable):
 		return err
 	}
-	if err := store.Delete(c.Issuer); err != nil {
+	// Every readable session is revoked, not only the one Load returned:
+	// an unreadable entry has none, and the entry is still removed.
+	realm := oauth.Realm{Contour: c, HTTP: a.HTTPClient}
+	for _, s := range store.Sessions(c.Issuer) {
+		a.revoke(ctx, realm, s.RefreshToken, "the sign-in")
+	}
+	err = store.Delete(c.Issuer)
+	switch {
+	case errors.Is(err, auth.ErrNotSignedIn):
+		_, _ = fmt.Fprintf(a.Stdout, "Not signed in to %s\n", c.Issuer)
+		return nil
+	case err != nil:
 		return fmt.Errorf("could not remove the stored sign-in: %w", err)
 	}
 	_, _ = fmt.Fprintf(a.Stdout, "Signed out of %s\n", c.Issuer)

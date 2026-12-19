@@ -119,14 +119,28 @@ is printed once on stderr when it starts:
 ```sh
 emma-mcp login                  # the current context's (its API URL first), else prod
 emma-mcp login --contour dev    # dev, staging or prod
-emma-mcp login --no-browser     # print the sign-in URL instead of opening it
+emma-mcp login --no-browser     # print the portal sign-in URL instead of opening it
 emma-mcp login --config ./cfg.yaml  # that file's current context gives the contour
 emma-mcp logout --contour dev
 ```
 
-`login` opens the emma sign-in page in your browser (the same page as the
-portal, Google sign-in included) and waits up to 5 minutes for it on a
-loopback port (`127.0.0.1`, any free port). The tools then act with your own
+`login` opens the sign-in page of the contour's portal, `/auth/signin` with the
+sign-in request in `mcp_next` (`https://portal.emma.ms`, `https://portal.dev.emma.ms`,
+`https://portal.staging.emma.ms`) in your browser, the same page the portal
+itself signs you in with: email and password, Google, GitHub or Microsoft.
+Once you are signed in there, the browser goes on to the emma sign-in of the
+`emma-mcp-local` client and back to a loopback port (`127.0.0.1`, any free
+port), where `login` waits up to 5 minutes. The loopback server answers only
+`GET /callback` for `127.0.0.1:<port>`, and only once for this login's own
+state; `--no-browser` prints the portal URL. `login` has no direct link to
+the realm: it needs a portal that carries the request on after the sign-in,
+and without one times out with nothing stored (the error says that the
+portal may not pass `mcp_next` on yet). The browser must reach
+`127.0.0.1:<port>` of the machine where `login` runs, so a login needs a
+browser on that machine: over SSH or in a container it works only with a
+forward of that port to the machine of your browser (the port is the one in
+the `redirect_uri` inside the printed URL), and the file store below does not
+change that. The tools then act with your own
 platform role in your company, across all your projects: every tool that acts
 in a project takes a `project` argument, and `emma_projects_list` lists your
 projects. A login started while `stdio` runs is picked up by its next call,
@@ -141,25 +155,43 @@ without a restart.
   cannot be used signed in as yourself (`USAGE`): use its service app. An
   API URL of another contour than the login's is refused too (`USAGE`
   names it). Dev needs the VPN.
-- **What is kept.** Only the refresh token of the sign-in, its session id
-  and its DPoP key, in the system keychain: service `emma-mcp`, one entry per contour (the
-  account is the issuer URL). Access tokens live in memory only. macOS uses
+- **What is kept.** Only the refresh token of the sign-in and its session
+  id, in the system keychain: service `emma-mcp`, one entry per contour (the
+  account is the issuer URL). Access tokens live in memory only. The portal
+  keeps nothing of the sign-in for emma-mcp: it sees only the sign-in URL,
+  and the code goes to the loopback port, where `login` exchanges it. macOS uses
   the login keychain; Linux needs a Secret Service (GNOME Keyring, KWallet)
   on D-Bus; Windows uses the Credential Manager. Only macOS has been run
-  against a real keychain so far; CI runs on Linux with a fake one. If the
-  keychain cannot be read (locked, no Secret Service, no answer in 3 s)
-  `stdio` says so on stderr and falls back to the service app of the
-  context, if any.
-- **Bound to a key.** Each `login` makes a new P-256 key and signs every
-  request to the issuer (code exchange, refresh, revocation) with a DPoP
-  proof of it (RFC 9449). The issuer binds the refresh token to that key, so
-  Keycloak refuses the refresh token without the key: a token that leaks
-  alone (a log, a dump, a copy of the token) is of no use. The key sits in
-  the same keychain entry, so this does not help against a process that can
-  read the entry itself. The client `emma-mcp-local` must require
-  DPoP-bound tokens; `login` fails, and keeps nothing, when the issuer
-  answers a Bearer token. Calls to the emma API stay Bearer, and serve and
-  service-app mode send no proof.
+  against a real keychain so far; CI runs on Linux with a fake one.
+- **No keychain.** Where there is no system keychain to use (headless Linux,
+  WSL, containers: no D-Bus session or no Secret Service on it; an entry
+  too big for the platform's keychain), `emma-mcp login` keeps the
+  sign-in in a file readable only by your user instead, as `gh` and
+  `gcloud` do, and says so once on stderr: one file per contour in
+  `~/Library/Application Support/emma-mcp/logins` on macOS,
+  `$XDG_CONFIG_HOME/emma-mcp/logins` (default `~/.config/emma-mcp/logins`)
+  on Linux, `%AppData%\emma-mcp\logins` on Windows. The file is not
+  encrypted: the directory is `0700` and the file `0600`, readable by your
+  user only (on Windows, through the access rights of your AppData). The
+  file is for a machine with no keychain, not a way to sign in without a
+  browser on it (see the loopback port above). While
+  the file holds a sign-in it is the one used and refreshed; a later login
+  that reaches the keychain removes it, and `emma-mcp logout` removes both.
+  A desktop can hold both (a login while its keychain was out of reach, as
+  over SSH with no D-Bus): `logout` and `login` revoke every readable
+  sign-in of the contour, the file's and the keychain's, not only the one in
+  use. A logout run where the keychain is not available removes the file
+  only; the keychain sign-in stays live until a logout where the keychain
+  answers.
+  With neither a keychain nor a file, `stdio` says so on stderr and falls
+  back to the service app of the context, if any. A keychain that is there
+  but locked, gives no answer in 3 s or refuses is not "no keychain":
+  `login`, `logout` and refreshes fail with its error as before, and
+  nothing is written to the file.
+- **Bearer tokens.** Requests to the issuer (code exchange, refresh,
+  revocation) and calls to the emma API carry plain Bearer tokens; the
+  refresh token is not bound to a key. Sign-ins made with a development
+  build (which used DPoP) need a new `emma-mcp login`.
 - **Several processes** may share one sign-in: each refreshes it on its own
   and the last write wins. A refresh is saved only over the sign-in it
   refreshed, but the keychain has no compare-and-set: a logout or login in

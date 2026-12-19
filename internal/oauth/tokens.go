@@ -46,10 +46,6 @@ func fromToken(t *oauth2.Token) Tokens {
 		RefreshTyp: rc.Typ, SID: rc.SID}
 }
 
-// DPoPBound reports whether the issuer bound t to the DPoP key of the
-// request (token_type DPoP, RFC 9449 section 5).
-func (t Tokens) DPoPBound() bool { return strings.EqualFold(t.TokenType, "DPoP") }
-
 // Identity is who an access token acts as: the claims the emma API reads.
 type Identity struct {
 	UID             string `json:"uid"`

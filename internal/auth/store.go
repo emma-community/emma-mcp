@@ -7,20 +7,16 @@ import (
 	"time"
 
 	"github.com/zalando/go-keyring"
-
-	"github.com/emma-community/emma-mcp/internal/oauth"
 )
 
 // Session is the stored login of one issuer (local mode): the refresh
-// token of a user's sign-in, the id (sid) of its Keycloak session and the
-// DPoP key the issuer bound the refresh token to. It is what survives a
-// restart; the access token lives in memory only. The refresh token and the
-// key are never printed: [Session.String] and the %v verbs show the sid
-// only.
+// token of a user's sign-in and the id (sid) of its Keycloak session. It is
+// what survives a restart; the access token lives in memory only. The
+// refresh token is never printed: [Session.String] and the %v verbs show
+// the sid only.
 type Session struct {
 	RefreshToken string
 	SID          string
-	Key          oauth.Key
 }
 
 // String shows the session without its refresh token.
@@ -41,6 +37,13 @@ var (
 	// ErrOtherLogin: the stored entry is another sign-in (another sid) than
 	// the one a refresh would save over.
 	ErrOtherLogin = errors.New("the stored login is another sign-in")
+	// ErrStoreUnavailable: there is no system keychain to use on this
+	// machine: no backend (no D-Bus session or no Secret Service on Linux,
+	// a Windows logon session with no credential store, an OS go-keyring
+	// does not support) or an entry too big for it. A
+	// locked keychain, one that does not answer and any other refusal are
+	// not.
+	ErrStoreUnavailable = errors.New("the system keychain is not available")
 )
 
 // StoreHint adds to err, an error of a [Store] for the login to contour,
@@ -72,6 +75,37 @@ type Store interface {
 	// Delete removes the session of issuer; [ErrNotSignedIn] when there is
 	// none.
 	Delete(issuer string) error
+	// Sessions returns every session of issuer the store holds and can
+	// read, for a logout or a login to revoke each one: more than one
+	// when the store keeps entries in two places. An unreadable entry or
+	// a store that does not answer contributes none.
+	Sessions(issuer string) []Session
+}
+
+// Keychain is the [Store] of the system keychain as a [FallbackStore]
+// uses it: a login that cannot be kept is taken out again only while the
+// entry is that login, so that a newer login saved in between is left as
+// it is.
+type Keychain interface {
+	Store
+	// DeleteIfSession removes the session of issuer only when it is s (the
+	// same sid and refresh token): [ErrNotSignedIn] when there is none,
+	// [ErrOtherLogin] when it is another sign-in, the error of reading it
+	// otherwise. Nothing is deleted then.
+	DeleteIfSession(issuer string, s Session) error
+	// ReplaceIfSession stores prev in place of the session of issuer only
+	// when it is s, with the answers of DeleteIfSession: it puts back the
+	// sign-in s replaced. Nothing is written then.
+	ReplaceIfSession(issuer string, s, prev Session) error
+}
+
+// sessionOf is s as the sessions of a store that answered err: none unless
+// it read one.
+func sessionOf(s Session, err error) []Session {
+	if err != nil {
+		return nil
+	}
+	return []Session{s}
 }
 
 // keyringService is the service name of the keychain entries; the account
@@ -79,21 +113,20 @@ type Store interface {
 const keyringService = "emma-mcp"
 
 // entryVersion is the format version of the entries this binary writes.
-// The DPoP key joined version 1 before any release: no released binary
-// wrote an entry without it.
-const entryVersion = 1
+// No tagged release wrote entries: version 2 replaces the version 1 entries
+// of development builds, which also held a proof key. A version 1 entry is
+// unreadable, and the user signs in again.
+const entryVersion = 2
 
 // keyringTimeout bounds every keychain operation: a locked or absent
 // keychain must not hang the server.
 const keyringTimeout = 3 * time.Second
 
-// entry is the stored form of a [Session]: nothing else is stored. DPoPKey
-// is [oauth.Key.Encode]'s.
+// entry is the stored form of a [Session]: nothing else is stored.
 type entry struct {
 	V            int    `json:"v"`
 	SID          string `json:"sid"`
 	RefreshToken string `json:"refresh_token"`
-	DPoPKey      string `json:"dpop_key"`
 }
 
 // keyringBackend is the system keychain as [KeyringStore] uses it.
@@ -114,8 +147,7 @@ func (systemKeyring) Set(service, user, password string) error {
 func (systemKeyring) Delete(service, user string) error { return keyring.Delete(service, user) }
 
 // KeyringStore is the [Store] in the system keychain: one entry per issuer
-// under the service "emma-mcp", holding {v, sid, refresh_token, dpop_key}
-// as JSON.
+// under the service "emma-mcp", holding {v, sid, refresh_token} as JSON.
 type KeyringStore struct {
 	backend keyringBackend
 	timeout time.Duration
@@ -142,7 +174,11 @@ func (k *KeyringStore) Save(issuer string, s Session) error {
 
 // SaveIfSession writes s as the session of issuer when the entry holds the
 // same session (sid). The keychain has no compare-and-set: a write by
-// another process between the read and the write here is not seen.
+// another process between the read and the write here is not seen. A
+// write that fails after the entry was read is never
+// [ErrStoreUnavailable]: the keychain answered, so its refusal (an entry
+// too big, a D-Bus session gone since the read) is a failure of its own,
+// with the same message, not "no keychain, so no entry".
 func (k *KeyringStore) SaveIfSession(issuer string, s Session) error {
 	stored, err := k.read(issuer)
 	if err != nil {
@@ -151,15 +187,64 @@ func (k *KeyringStore) SaveIfSession(issuer string, s Session) error {
 	if stored.SID != s.SID {
 		return ErrOtherLogin
 	}
-	return k.write(issuer, s)
+	err = k.write(issuer, s)
+	var none *noKeychainError
+	if errors.As(err, &none) {
+		return fmt.Errorf("the keychain refused: %w", none.cause)
+	}
+	return err
+}
+
+// Sessions is the one session of issuer the keychain holds, if readable.
+func (k *KeyringStore) Sessions(issuer string) []Session {
+	return sessionOf(k.Load(issuer))
 }
 
 // write stores s as the entry of issuer.
 func (k *KeyringStore) write(issuer string, s Session) error {
-	// Strings and an int: Marshal never fails. The refresh token and its key
-	// are what the entry is for; they go to the keychain only.
-	b, _ := json.Marshal(entry{V: entryVersion, SID: s.SID, RefreshToken: s.RefreshToken, DPoPKey: s.Key.Encode()}) //nolint:gosec // G117, see above
+	// Strings and an int: Marshal never fails. The refresh token is what
+	// the entry is for; it goes to the keychain only.
+	b, _ := json.Marshal(entry{V: entryVersion, SID: s.SID, RefreshToken: s.RefreshToken}) //nolint:gosec // G117, see above
 	return k.within(func() error { return k.backend.Set(keyringService, issuer, string(b)) })
+}
+
+// DeleteIfSession removes the session of issuer only when the entry holds
+// s itself, its sid and its refresh token: [ErrNotSignedIn] when there is
+// no entry, [ErrOtherLogin] when it holds another sign-in (a newer login,
+// in another SSO session or in the same one), the error of reading it
+// otherwise, an unreadable entry ([ErrUnreadable]) included, since it is
+// not provably s. Nothing is deleted then. The keychain has no
+// compare-and-set: a write by another process between the read and the
+// delete here is not seen.
+func (k *KeyringStore) DeleteIfSession(issuer string, s Session) error {
+	if err := k.holds(issuer, s); err != nil {
+		return err
+	}
+	return k.within(func() error { return k.backend.Delete(keyringService, issuer) })
+}
+
+// ReplaceIfSession writes prev as the session of issuer only when the
+// entry holds s itself, with the answers of DeleteIfSession and the same
+// lack of compare-and-set.
+func (k *KeyringStore) ReplaceIfSession(issuer string, s, prev Session) error {
+	if err := k.holds(issuer, s); err != nil {
+		return err
+	}
+	return k.write(issuer, prev)
+}
+
+// holds is nil when the entry of issuer is s itself, its sid and its
+// refresh token; [ErrOtherLogin] when it is another sign-in, the error of
+// reading it otherwise.
+func (k *KeyringStore) holds(issuer string, s Session) error {
+	stored, err := k.read(issuer)
+	if err != nil {
+		return err
+	}
+	if stored != s {
+		return ErrOtherLogin
+	}
+	return nil
 }
 
 // Delete removes the session of issuer, an unreadable one included. An
@@ -185,8 +270,9 @@ func (k *KeyringStore) read(issuer string) (Session, error) {
 	return decodeEntry(raw)
 }
 
-// decodeEntry decodes a stored entry; one with no version, sid, refresh
-// token or DPoP key, or a key that does not parse, is unreadable.
+// decodeEntry decodes a stored entry; one of an older version or with no
+// sid or refresh token is unreadable, one of a newer version is
+// [ErrNewerLogin].
 func decodeEntry(raw string) (Session, error) {
 	var e entry
 	if json.Unmarshal([]byte(raw), &e) != nil {
@@ -198,16 +284,14 @@ func decodeEntry(raw string) (Session, error) {
 	if e.V < entryVersion || e.SID == "" || e.RefreshToken == "" {
 		return Session{}, ErrUnreadable
 	}
-	key, err := oauth.ParseKey(e.DPoPKey)
-	if err != nil {
-		return Session{}, ErrUnreadable
-	}
-	return Session{RefreshToken: e.RefreshToken, SID: e.SID, Key: key}, nil
+	return Session{RefreshToken: e.RefreshToken, SID: e.SID}, nil
 }
 
 // within runs op on the keychain, waiting at most the store's timeout; a
-// missing entry is [ErrNotSignedIn]. After a timeout op still runs to its
-// end in the background; its result is dropped.
+// missing entry is [ErrNotSignedIn], no keychain to use
+// [ErrStoreUnavailable]. A timeout (a locked keychain, a pending prompt)
+// and any other failure are errors of their own. After a timeout op still
+// runs to its end in the background; its result is dropped.
 func (k *KeyringStore) within(op func() error) error {
 	done := make(chan error, 1)
 	go func() { done <- op() }()
@@ -220,9 +304,22 @@ func (k *KeyringStore) within(op func() error) error {
 			return nil
 		case errors.Is(err, keyring.ErrNotFound):
 			return ErrNotSignedIn
+		case noKeychain(err):
+			return &noKeychainError{cause: err}
 		}
 		return fmt.Errorf("the keychain refused: %w", err)
 	case <-timer.C:
 		return fmt.Errorf("the keychain gave no answer in %s (locked?)", k.timeout)
 	}
 }
+
+// noKeychainError is a keychain error that means there is no keychain to
+// use: it is [ErrStoreUnavailable] and its cause, with the message of any
+// refusal.
+type noKeychainError struct {
+	cause error
+}
+
+func (e *noKeychainError) Error() string        { return "the keychain refused: " + e.cause.Error() }
+func (e *noKeychainError) Unwrap() error        { return e.cause }
+func (e *noKeychainError) Is(target error) bool { return target == ErrStoreUnavailable }

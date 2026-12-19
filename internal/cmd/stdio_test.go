@@ -18,15 +18,16 @@ import (
 	"github.com/emma-community/emma-mcp/internal/testutil"
 )
 
-// testKey is the DPoP key of the test sessions.
-var testKey = oauth.NewKey()
-
 // memStore is an in-memory keychain; loadErr, saveErr and deleteErr, when
-// set, are what its calls answer instead.
+// set, are what its calls answer instead (deleteErr also for taking a
+// login back out: DeleteIfSession, ReplaceIfSession). lockAfterSave, when set, becomes
+// all three once a save succeeds: a keychain that locks right after a
+// login was written.
 type memStore struct {
 	mu                          sync.Mutex
 	m                           map[string]auth.Session
 	loadErr, saveErr, deleteErr error
+	lockAfterSave               error
 }
 
 func newMemStore() *memStore { return &memStore{m: map[string]auth.Session{}} }
@@ -51,6 +52,9 @@ func (s *memStore) Save(issuer string, v auth.Session) error {
 		return s.saveErr
 	}
 	s.m[issuer] = v
+	if s.lockAfterSave != nil {
+		s.loadErr, s.saveErr, s.deleteErr = s.lockAfterSave, s.lockAfterSave, s.lockAfterSave
+	}
 	return nil
 }
 
@@ -84,6 +88,39 @@ func (s *memStore) Delete(issuer string) error {
 	return nil
 }
 
+func (s *memStore) DeleteIfSession(issuer string, v auth.Session) error {
+	return s.ifSession(issuer, v, func() { delete(s.m, issuer) })
+}
+
+func (s *memStore) ReplaceIfSession(issuer string, v, prev auth.Session) error {
+	return s.ifSession(issuer, v, func() { s.m[issuer] = prev })
+}
+
+// ifSession runs op, holding the lock, only when the entry of issuer is v.
+func (s *memStore) ifSession(issuer string, v auth.Session, op func()) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.deleteErr != nil {
+		return s.deleteErr
+	}
+	cur, ok := s.m[issuer]
+	switch {
+	case !ok:
+		return auth.ErrNotSignedIn
+	case cur != v:
+		return auth.ErrOtherLogin
+	}
+	op()
+	return nil
+}
+
+func (s *memStore) Sessions(issuer string) []auth.Session {
+	if v, err := s.Load(issuer); err == nil {
+		return []auth.Session{v}
+	}
+	return nil
+}
+
 func (s *memStore) get(issuer string) (auth.Session, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -114,8 +151,8 @@ func newStand(t *testing.T) *stand {
 	g.Accept = iss.Local.Issued
 	return &stand{
 		t: t, iss: iss, g: g, store: newMemStore(),
-		test:   oauth.Contour{Name: "test", Issuer: iss.URL(), APIURL: g.BaseURL()},
-		other:  oauth.Contour{Name: "other", Issuer: iss.URL() + "-other", APIURL: g.BaseURL()},
+		test:   oauth.Contour{Name: "test", Issuer: iss.URL(), APIURL: g.BaseURL(), PortalURL: testPortal},
+		other:  oauth.Contour{Name: "other", Issuer: iss.URL() + "-other", APIURL: g.BaseURL(), PortalURL: testPortal},
 		env:    map[string]string{"EMMA_CONFIG": filepath.Join(t.TempDir(), "none.yaml")},
 		stdout: &syncBuffer{}, stderr: &syncBuffer{},
 	}
@@ -152,8 +189,8 @@ func (s *stand) config(yaml string) {
 
 // signIn stores a live session for contour "test" and returns its sid.
 func (s *stand) signIn() string {
-	rt, sid := s.iss.Local.NewSession(testKey.Thumbprint())
-	_ = s.store.Save(s.test.Issuer, auth.Session{RefreshToken: rt, SID: sid, Key: testKey})
+	rt, sid := s.iss.Local.NewSession()
+	_ = s.store.Save(s.test.Issuer, auth.Session{RefreshToken: rt, SID: sid})
 	return sid
 }
 
@@ -487,11 +524,12 @@ func TestStdioServer_BrokenLogin(t *testing.T) {
 }
 
 // TestApp_Defaults: without test hooks the sign-in is kept in the system
-// keychain and the contours are the real ones.
+// keychain with its file fallback, one store per run (one warning), and
+// the contours are the real ones.
 func TestApp_Defaults(t *testing.T) {
 	a := &App{}
-	if _, ok := a.store().(*auth.KeyringStore); !ok {
-		t.Errorf("store %T", a.store())
+	if _, ok := a.store().(*auth.FallbackStore); !ok || a.store() != a.store() {
+		t.Errorf("store %T, the same each time: %v", a.store(), a.store() == a.store())
 	}
 	if c, err := a.contour("dev"); err != nil || c.Issuer != "https://auth.dev.emma.ms/auth/realms/emma" {
 		t.Errorf("contour dev: %+v %v", c, err)

@@ -32,7 +32,7 @@ func TestRealm_NoAnswer(t *testing.T) {
 	requestTimeout = 100 * time.Millisecond
 	t.Cleanup(func() { requestTimeout = old })
 
-	r := Realm{Contour: Contour{Name: "test", Issuer: srv.URL}}
+	r := Realm{Contour: Contour{Name: "test", Issuer: srv.URL, PortalURL: testPortal}}
 	ctx := context.Background()
 	for _, tc := range []struct {
 		name  string

@@ -36,12 +36,15 @@ const (
 	revokePath = "/protocol/openid-connect/revoke"
 )
 
-// Contour is a standard emma contour: the issuer URL of its Keycloak realm
-// and the base URL of its customer API.
+// Contour is a standard emma contour: the issuer URL of its Keycloak realm,
+// the base URL of its customer API and the base URL of its portal, whose
+// sign-in page a login goes through. A test's fake issuer sets all three
+// itself.
 type Contour struct {
-	Name   string
-	Issuer string
-	APIURL string
+	Name      string
+	Issuer    string
+	APIURL    string
+	PortalURL string
 }
 
 // LookupContour returns the contour called name: dev, staging or prod; ""
@@ -49,10 +52,11 @@ type Contour struct {
 func LookupContour(name string) (Contour, error) {
 	switch name {
 	case "", "prod":
-		return Contour{Name: "prod", Issuer: "https://auth.emma.ms/auth/realms/emma", APIURL: emma.DefaultBaseURL}, nil
+		return Contour{Name: "prod", Issuer: "https://auth.emma.ms/auth/realms/emma", APIURL: emma.DefaultBaseURL,
+			PortalURL: "https://portal.emma.ms"}, nil
 	case "dev", "staging":
 		return Contour{Name: name, Issuer: "https://auth." + name + ".emma.ms/auth/realms/emma",
-			APIURL: "https://api." + name + ".emma.ms/external"}, nil
+			APIURL: "https://api." + name + ".emma.ms/external", PortalURL: "https://portal." + name + ".emma.ms"}, nil
 	}
 	return Contour{}, errclass.Usagef("unknown contour %q (want dev, staging or prod)", name)
 }
@@ -162,9 +166,6 @@ func (r Realm) tokenError(err error) error {
 	switch re.ErrorCode {
 	case "invalid_grant":
 		return &errclass.AuthError{Err: fmt.Errorf("%w: %s", ErrInvalidGrant, re.ErrorDescription)}
-	case "invalid_dpop_proof":
-		// The proof carries its time (iat): a skewed clock is the usual cause.
-		return &errclass.AuthError{Err: fmt.Errorf("%s refused the DPoP proof: %s: %s (check the system clock: the proof carries the time)", r.Contour.Issuer, re.ErrorCode, re.ErrorDescription)}
 	case "invalid_client", "unauthorized_client":
 		return &errclass.AuthError{Err: fmt.Errorf("client %s is not available on %s", ClientID, r.Contour.Issuer)}
 	case "":

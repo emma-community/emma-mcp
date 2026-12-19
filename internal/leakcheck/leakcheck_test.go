@@ -38,9 +38,9 @@ var patterns = []*regexp.Regexp{
 	// source evidence: Java files and "@ <sha>" pins
 	regexp.MustCompile(`\b[A-Za-z0-9_/.-]+\.java\b`),
 	regexp.MustCompile(`@ [0-9a-f]{7,40}\b`),
-	// emma's dev and staging service hosts; each environment's API and
-	// sign-in hosts (api.dev.emma.ms, auth.staging.emma.ms), which the
-	// --contour flag targets, are fine
+	// emma's dev and staging service hosts; each environment's API, sign-in
+	// and portal hosts (api.dev.emma.ms, auth.staging.emma.ms,
+	// portal.dev.emma.ms), which the --contour flag targets, are fine
 	regexp.MustCompile(`(?i)\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:dev|staging)\.emma\.ms\b`),
 }
 
@@ -50,7 +50,7 @@ func leaks(b []byte) []string {
 	for _, re := range patterns {
 		for _, m := range re.FindAll(b, -1) {
 			s := string(m)
-			if l := strings.ToLower(s); (strings.HasPrefix(l, "api.") || strings.HasPrefix(l, "auth.")) && strings.Count(l, ".") == 3 && strings.HasSuffix(l, ".emma.ms") {
+			if l := strings.ToLower(s); (strings.HasPrefix(l, "api.") || strings.HasPrefix(l, "auth.") || strings.HasPrefix(l, "portal.")) && strings.Count(l, ".") == 3 && strings.HasSuffix(l, ".emma.ms") {
 				continue
 			}
 			seen[s] = true
@@ -82,7 +82,7 @@ func TestLeaks(t *testing.T) {
 		"source evidence":        {"src/main/Route" + ".java:217-225 @ c6b8199", []string{"@ c6b8199", "src/main/Route.java"}},
 		"internal hosts":         {"https://order-fulfillment-service.dev.emma.ms/v3, EMMA-MCP.Staging.emma.ms, auth.x.dev.emma.ms", []string{"EMMA-MCP.Staging.emma.ms", "auth.x.dev.emma.ms", "order-fulfillment-service.dev.emma.ms"}},
 		"planning documents":     {"(artefacts/" + "TOOLS.md, Reads) and CLI" + "-2", []string{"CLI" + "-2", "artefacts/" + "TOOLS.md"}},
-		"public and harmless": {"https://api.dev.emma.ms/external, api.staging.emma.ms, API.emma.ms, https://auth.dev.emma.ms/auth/realms/emma, UTF-8, ISO-8601, CUDA-12, a-1, " +
+		"public and harmless": {"https://api.dev.emma.ms/external, api.staging.emma.ms, API.emma.ms, https://auth.dev.emma.ms/auth/realms/emma, https://portal.dev.emma.ms, portal.staging.emma.ms, UTF-8, ISO-8601, CUDA-12, a-1, " +
 			"github.com/emma-community/emma-go-sdk-v3, version 2, pr#3", nil},
 	}
 	for name, c := range cases {

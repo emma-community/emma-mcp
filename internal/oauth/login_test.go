@@ -7,6 +7,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -40,15 +41,31 @@ func TestLogin(t *testing.T) {
 		t.Errorf("browser page %q, code %v", b.page, code != "")
 	}
 	text := out.String()
-	for _, want := range []string{"open this URL in a browser", iss.URL() + authPath, "the client emma-mcp-local may not exist on test", "Waiting for the sign-in (up to 10s)"} {
+	for _, want := range []string{"open this URL in a browser", b.opened, "the client emma-mcp-local may not be set up on " + iss.URL(), "Waiting for the sign-in (up to 10s)"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("output lacks %q:\n%s", want, text)
 		}
 	}
+	// The opened URL is the portal's sign-in page carrying the issuer's
+	// authorization request; it is printed as it is.
+	if m := signInLine.FindStringSubmatch(text); m == nil || m[1] != b.opened || !strings.HasPrefix(b.opened, testPortal+"/auth/signin?mcp_next=") {
+		t.Errorf("opened %q, output:\n%s", b.opened, text)
+	}
+	next, err := url.Parse(nextOf(t, b.opened))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := next.Scheme+"://"+next.Host+next.Path, iss.URL()+authPath; got != want ||
+		q.Get("state") == "" || q.Get("code_challenge") == "" || next.Query().Get("state") != q.Get("state") {
+		t.Errorf("mcp_next %q, issuer saw %v", next, q)
+	}
 	noSecrets(t, text, code, got.Access, got.Refresh)
 	// The listener is closed once Login returns.
-	redirect, _ := callbackURL(t, b.urls[0])
-	if c, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", strings.TrimSuffix(strings.TrimPrefix(redirect, "http://"), "/callback")); err == nil {
+	cbURL, err := url.Parse(next.Query().Get("redirect_uri"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", cbURL.Host); err == nil {
 		_ = c.Close()
 		t.Error("the callback listener is still open")
 	}
@@ -196,15 +213,15 @@ func TestLogin_NoBrowser(t *testing.T) {
 	var out bytes.Buffer
 	_, err := testRealm(iss).Login(context.Background(), LoginOptions{
 		Open: func(string) error { return errors.New("no display") }, Out: &out, Timeout: 50 * time.Millisecond})
-	if err == nil || err.Error() != "no sign-in within 50ms: nothing was stored" {
+	if err == nil || err.Error() != "no sign-in within 50ms: nothing was stored (signed in on the portal and nothing came back here? that portal may not pass mcp_next on yet)" {
 		t.Errorf("timeout: %v", err)
 	}
-	if !strings.Contains(out.String(), "Could not open a browser (no display): open the URL above.") {
+	if !strings.Contains(out.String(), "Could not open a browser (no display): open the URL above.") || !signInLine.MatchString(out.String()) {
 		t.Errorf("output:\n%s", out.String())
 	}
 	out.Reset()
 	_, err = testRealm(iss).Login(context.Background(), LoginOptions{Out: &out, Timeout: 50 * time.Millisecond})
-	if err == nil || strings.Contains(out.String(), "Could not open") || !strings.Contains(out.String(), iss.URL()+authPath) {
+	if err == nil || strings.Contains(out.String(), "Could not open") || !signInLine.MatchString(out.String()) {
 		t.Errorf("no browser: %v\n%s", err, out.String())
 	}
 }
