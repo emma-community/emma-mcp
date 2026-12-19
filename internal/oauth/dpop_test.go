@@ -286,6 +286,20 @@ func TestDPoPTransport_Nonce(t *testing.T) {
 	}
 }
 
+// TestDPoPTransport_NonceNotKept: a nonce one demand gave is not sent with
+// the next request; the transport keeps no state between requests.
+func TestDPoPTransport_NonceNotKept(t *testing.T) {
+	s := newIssuerStub(t, reply(http.StatusBadRequest, useNonce, "DPoP-Nonce", "n-1"), reply(http.StatusOK, "fine"))
+	for range 2 {
+		if status, body := s.post(t, nil); status != http.StatusOK {
+			t.Fatalf("answer %d %q", status, body)
+		}
+	}
+	if nonces, _, _ := s.seen(); strings.Join(nonces, ",") != ",n-1," {
+		t.Errorf("nonces %q; want [\"\" \"n-1\" \"\"]", nonces)
+	}
+}
+
 // TestDPoPTransport_Unreachable: a request the issuer never gets returns
 // the transport's error.
 func TestDPoPTransport_Unreachable(t *testing.T) {
