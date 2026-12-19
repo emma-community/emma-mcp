@@ -7,7 +7,7 @@ toolchain go1.27.5
 require (
 	github.com/coreos/go-oidc/v3 v3.22.0
 	github.com/emma-community/emma-go-sdk-v3 v0.5.0
-	github.com/go-jose/go-jose/v4 v4.1.8
+	github.com/go-jose/go-jose/v4 v4.1.9
 	github.com/godbus/dbus/v5 v5.2.2
 	github.com/google/jsonschema-go v0.4.3
 	github.com/google/uuid v1.6.0
