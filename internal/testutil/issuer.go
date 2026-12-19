@@ -78,23 +78,9 @@ func NewIssuer(t *testing.T) *Issuer {
 	mux.HandleFunc("POST /realms/emma/protocol/openid-connect/token", i.token)
 	mux.HandleFunc("GET /realms/emma/protocol/openid-connect/auth", i.Local.authorize)
 	mux.HandleFunc("POST /realms/emma/protocol/openid-connect/revoke", i.Local.revoke)
-	i.srv = httptest.NewServer(i.noDPoP(mux))
+	i.srv = httptest.NewServer(mux)
 	t.Cleanup(i.srv.Close)
 	return i
-}
-
-// noDPoP fails the test when a request to the issuer carries a DPoP proof
-// header, and refuses that request: emma-mcp sends no DPoP proof, in local
-// mode as in remote mode (Bearer tokens only).
-func (i *Issuer) noDPoP(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if _, sent := r.Header["Dpop"]; sent {
-			i.t.Errorf("%s %s carries a DPoP header: emma-mcp must send no DPoP proof", r.Method, r.URL.Path)
-			writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_request", "error_description": "unexpected DPoP proof"})
-			return
-		}
-		next.ServeHTTP(w, r)
-	})
 }
 
 // URL is the issuer URL, the realm's.
@@ -132,6 +118,11 @@ func (i *Issuer) token(w http.ResponseWriter, r *http.Request) {
 	_ = r.ParseForm()
 	if g := r.PostForm.Get("grant_type"); g == "authorization_code" || g == "refresh_token" {
 		i.Local.token(w, r)
+		return
+	}
+	if r.Header.Get("DPoP") != "" {
+		// Remote mode sends no DPoP proof: its tokens are not bound to a key.
+		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_request", "error_description": "unexpected DPoP proof"})
 		return
 	}
 	id, secret, ok := r.BasicAuth()

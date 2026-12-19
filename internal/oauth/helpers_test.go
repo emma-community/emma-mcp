@@ -21,9 +21,12 @@ const testPortal = "https://portal.test.emma.ms"
 // signInLine matches the sign-in URL of a login, alone on a line.
 var signInLine = regexp.MustCompile(`(?m)^  (\S+)$`)
 
-// testRealm is the realm of the fake issuer.
+// testKey is the DPoP key of the test logins.
+var testKey = NewKey()
+
+// testRealm is the realm of the fake issuer, with the proofs of testKey.
 func testRealm(iss *testutil.Issuer) Realm {
-	return Realm{Contour: Contour{Name: "test", Issuer: iss.URL(), PortalURL: testPortal}, HTTP: iss.Client()}
+	return Realm{Contour: Contour{Name: "test", Issuer: iss.URL(), PortalURL: testPortal}, HTTP: iss.Client()}.WithKey(testKey)
 }
 
 // nextOf is the authorization request a sign-in URL carries: the URL is the

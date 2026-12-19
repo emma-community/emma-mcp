@@ -119,7 +119,7 @@ func TestKeyringStore_Unavailable(t *testing.T) {
 	case credentialManager:
 		missing = errNoLogonSession
 	}
-	s := Session{RefreshToken: "r", SID: "s"}
+	s := Session{RefreshToken: "r", SID: "s", Key: testKey}
 	load := func(k *KeyringStore) error { _, err := k.Load(testIssuer); return err }
 	save := func(k *KeyringStore) error { return k.Save(testIssuer, s) }
 	for _, tt := range []struct {
@@ -174,7 +174,7 @@ func TestFallbackStore_LockedKeychain(t *testing.T) {
 					t.Errorf("%s: %v, want %q", op, err, tt.want)
 				}
 			}
-			check("Save", fb.Save(testIssuer, Session{RefreshToken: "r", SID: "s"}))
+			check("Save", fb.Save(testIssuer, Session{RefreshToken: "r", SID: "s", Key: testKey}))
 			_, err := fb.Load(testIssuer)
 			check("Load", err)
 			check("Delete", fb.Delete(testIssuer))

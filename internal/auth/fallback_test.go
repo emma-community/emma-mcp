@@ -158,7 +158,7 @@ func noFileWarning(want string) string {
 func TestFallbackStore_NoKeychain(t *testing.T) {
 	fb, k, f, warn := fallback(t)
 	k.err = noDBus
-	s := Session{RefreshToken: offlineToken(), SID: "sid-1"}
+	s := Session{RefreshToken: offlineToken(), SID: "sid-1", Key: testKey}
 	if err := fb.Save(testIssuer, s); err != nil {
 		t.Fatal(err)
 	}
@@ -174,13 +174,13 @@ func TestFallbackStore_NoKeychain(t *testing.T) {
 	if got, err := fb.Load(testIssuer); err != nil || got != s {
 		t.Errorf("Load = %v, %v", got, err)
 	}
-	if err := fb.SaveIfSession(testIssuer, Session{RefreshToken: "r2", SID: "sid-1"}); err != nil {
+	if err := fb.SaveIfSession(testIssuer, Session{RefreshToken: "r2", SID: "sid-1", Key: testKey}); err != nil {
 		t.Errorf("SaveIfSession: %v", err)
 	}
-	if err := fb.Save(testIssuer, Session{RefreshToken: "r3", SID: "sid-2"}); err != nil {
+	if err := fb.Save(testIssuer, Session{RefreshToken: "r3", SID: "sid-2", Key: testKey}); err != nil {
 		t.Errorf("second Save: %v", err)
 	}
-	if err := fb.Save(testIssuer+"-other", Session{RefreshToken: "r4", SID: "sid-3"}); err != nil {
+	if err := fb.Save(testIssuer+"-other", Session{RefreshToken: "r4", SID: "sid-3", Key: testKey}); err != nil {
 		t.Errorf("Save of another contour: %v", err)
 	}
 	if got, _ := f.Load(testIssuer); got.SID != "sid-2" {
@@ -201,7 +201,7 @@ func TestFallbackStore_NoKeychainNoFile(t *testing.T) {
 	if _, err := fb.Load(testIssuer); err != ErrNotSignedIn { //nolint:errorlint // the sentinel itself, no keychain error in it
 		t.Errorf("Load: %v", err)
 	}
-	if err := fb.SaveIfSession(testIssuer, Session{RefreshToken: "r", SID: "s"}); err != ErrNotSignedIn { //nolint:errorlint // the sentinel itself, no keychain error in it
+	if err := fb.SaveIfSession(testIssuer, Session{RefreshToken: "r", SID: "s", Key: testKey}); err != ErrNotSignedIn { //nolint:errorlint // the sentinel itself, no keychain error in it
 		t.Errorf("SaveIfSession: %v", err)
 	}
 	if warn.Len() != 0 {
@@ -214,17 +214,17 @@ func TestFallbackStore_NoKeychainNoFile(t *testing.T) {
 // its own sid.
 func TestFallbackStore_FileWins(t *testing.T) {
 	fb, k, f, _ := fallback(t)
-	k.m[testIssuer] = Session{RefreshToken: "rk", SID: "keychain"}
-	if err := f.Save(testIssuer, Session{RefreshToken: "rf", SID: "file"}); err != nil {
+	k.m[testIssuer] = Session{RefreshToken: "rk", SID: "keychain", Key: testKey}
+	if err := f.Save(testIssuer, Session{RefreshToken: "rf", SID: "file", Key: testKey}); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := fb.Load(testIssuer); err != nil || got.SID != "file" {
 		t.Errorf("Load = %v, %v", got, err)
 	}
-	if err := fb.SaveIfSession(testIssuer, Session{RefreshToken: "rk2", SID: "keychain"}); !errors.Is(err, ErrOtherLogin) {
+	if err := fb.SaveIfSession(testIssuer, Session{RefreshToken: "rk2", SID: "keychain", Key: testKey}); !errors.Is(err, ErrOtherLogin) {
 		t.Errorf("SaveIfSession of the keychain's sid: %v", err)
 	}
-	if err := fb.SaveIfSession(testIssuer, Session{RefreshToken: "rf2", SID: "file"}); err != nil {
+	if err := fb.SaveIfSession(testIssuer, Session{RefreshToken: "rf2", SID: "file", Key: testKey}); err != nil {
 		t.Errorf("SaveIfSession of the file's sid: %v", err)
 	}
 	if got, _ := f.Load(testIssuer); got.RefreshToken != "rf2" {
@@ -239,7 +239,7 @@ func TestFallbackStore_FileWins(t *testing.T) {
 // listed, the file's first; an unreadable file entry or a keychain that
 // does not answer contributes none, and Load's own answer does not matter.
 func TestFallbackStore_Sessions(t *testing.T) {
-	fileS, keyS := Session{RefreshToken: "rf", SID: "file"}, Session{RefreshToken: "rk", SID: "keychain"}
+	fileS, keyS := Session{RefreshToken: "rf", SID: "file", Key: testKey}, Session{RefreshToken: "rk", SID: "keychain", Key: testKey}
 	for _, tc := range []struct {
 		name       string
 		file, key  bool
@@ -340,9 +340,9 @@ func (r *racingKeychain) ReplaceIfSession(issuer string, s, prev Session) error 
 // the keychain in between is left there. With no
 // keychain the login replaces the file entry and warns.
 func TestFallbackStore_Save(t *testing.T) {
-	old, s := Session{RefreshToken: "rf", SID: "file"}, Session{RefreshToken: "rk", SID: "new"}
-	other, sameSID := Session{RefreshToken: "ro", SID: "other"}, Session{RefreshToken: "ro", SID: s.SID}
-	behind := Session{RefreshToken: "rb", SID: "behind"}
+	old, s := Session{RefreshToken: "rf", SID: "file", Key: testKey}, Session{RefreshToken: "rk", SID: "new", Key: testKey}
+	other, sameSID := Session{RefreshToken: "ro", SID: "other", Key: testKey}, Session{RefreshToken: "ro", SID: s.SID, Key: testKey}
+	behind := Session{RefreshToken: "rb", SID: "behind", Key: testKey}
 	locked := errors.New("the keychain gave no answer in 3s (locked?)")
 	const (
 		fileNone  = "none"
@@ -454,7 +454,7 @@ func TestFallbackStore_Save(t *testing.T) {
 					t.Fatal(err)
 				}
 			case fileNewer:
-				writeEntry(t, dir, testIssuer, `{"v":3,"issuer":"`+testIssuer+`"}`)
+				writeEntry(t, dir, testIssuer, `{"v":4,"issuer":"`+testIssuer+`"}`)
 			}
 			var keychain Keychain = k
 			if tc.otherLogin != (Session{}) {
@@ -503,10 +503,10 @@ func TestFallbackStore_Save(t *testing.T) {
 // new sign-in was not kept, and leaves that entry as it is.
 func TestFallbackStore_SaveForeignKeychainEntry(t *testing.T) {
 	unixOnly(t)
-	old := Session{RefreshToken: "rf", SID: "file"}
+	old := Session{RefreshToken: "rf", SID: "file", Key: testKey}
 	for _, tc := range []struct{ name, raw string }{
 		{name: "unreadable", raw: "{not json"},
-		{name: "newer", raw: `{"v":3,"sid":"new"}`},
+		{name: "newer", raw: `{"v":4,"sid":"new"}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			f := NewFileStoreIn(filepath.Join(t.TempDir(), "logins"))
@@ -519,7 +519,7 @@ func TestFallbackStore_SaveForeignKeychainEntry(t *testing.T) {
 			racing := &racingKeychain{Keychain: &KeyringStore{backend: backend, timeout: time.Second}, meanwhile: func() { backend.raw = tc.raw }}
 			fb := NewFallbackStore(&lockingKeychain{Keychain: racing, dir: dir}, f, &bytes.Buffer{})
 
-			err := fb.Save(testIssuer, Session{RefreshToken: "rk", SID: "new"})
+			err := fb.Save(testIssuer, Session{RefreshToken: "rk", SID: "new", Key: testKey})
 			if err == nil || !strings.HasSuffix(err.Error(), "); the new one was not kept") {
 				t.Errorf("Save = %v", err)
 			}
@@ -539,7 +539,7 @@ func TestFallbackStore_SaveForeignKeychainEntry(t *testing.T) {
 // it was not kept.
 func TestFallbackStore_SaveOverUnreadableKeychainEntry(t *testing.T) {
 	unixOnly(t)
-	old := Session{RefreshToken: "rf", SID: "file"}
+	old := Session{RefreshToken: "rf", SID: "file", Key: testKey}
 	f := NewFileStoreIn(filepath.Join(t.TempDir(), "logins"))
 	if err := f.Save(testIssuer, old); err != nil {
 		t.Fatal(err)
@@ -549,7 +549,7 @@ func TestFallbackStore_SaveOverUnreadableKeychainEntry(t *testing.T) {
 	backend := &entryKeyring{raw: "{not json", held: true}
 	fb := NewFallbackStore(&lockingKeychain{Keychain: &KeyringStore{backend: backend, timeout: time.Second}, dir: dir}, f, &bytes.Buffer{})
 
-	err := fb.Save(testIssuer, Session{RefreshToken: "rk", SID: "new"})
+	err := fb.Save(testIssuer, Session{RefreshToken: "rk", SID: "new", Key: testKey})
 	if err == nil || !strings.HasSuffix(err.Error(), "); the new one was not kept") {
 		t.Errorf("Save = %v", err)
 	}
@@ -581,8 +581,8 @@ func TestUserTokens_LogoutDuringRefreshNoKeychain(t *testing.T) {
 	iss := testutil.NewIssuer(t)
 	fb, k, f, _ := fallback(t)
 	k.err = noDBus
-	rt, sid := iss.Local.NewSession()
-	if err := f.Save(iss.URL(), Session{RefreshToken: rt, SID: sid}); err != nil {
+	rt, sid := iss.Local.NewSession(testKey.Thumbprint())
+	if err := f.Save(iss.URL(), Session{RefreshToken: rt, SID: sid, Key: testKey}); err != nil {
 		t.Fatal(err)
 	}
 	var tokenWarn bytes.Buffer
@@ -601,7 +601,7 @@ func TestUserTokens_LogoutDuringRefreshNoKeychain(t *testing.T) {
 func TestFallbackStore_KeychainNewer(t *testing.T) {
 	fb, k, f, warn := fallback(t)
 	k.saveErr = ErrNewerLogin
-	if err := fb.Save(testIssuer, Session{RefreshToken: "r", SID: "s"}); !errors.Is(err, ErrNewerLogin) {
+	if err := fb.Save(testIssuer, Session{RefreshToken: "r", SID: "s", Key: testKey}); !errors.Is(err, ErrNewerLogin) {
 		t.Errorf("Save: %v", err)
 	}
 	if _, err := os.Stat(f.Path(testIssuer)); !errors.Is(err, os.ErrNotExist) || warn.Len() != 0 {
@@ -622,7 +622,7 @@ func TestFallbackStore_NowhereToStore(t *testing.T) {
 	k.err = noDBus
 	var warn bytes.Buffer
 	fb := NewFallbackStore(k, NewFileStoreIn(filepath.Join(parent, "logins")), &warn)
-	err := fb.Save(testIssuer, Session{RefreshToken: "r", SID: "s"})
+	err := fb.Save(testIssuer, Session{RefreshToken: "r", SID: "s", Key: testKey})
 	if !errors.Is(err, ErrStoreUnavailable) || !strings.Contains(err.Error(), "no D-Bus") ||
 		!strings.Contains(err.Error(), "cannot create the sign-in directory") {
 		t.Errorf("Save: %v", err)
@@ -670,11 +670,11 @@ func TestFallbackStore_Delete(t *testing.T) {
 			dir := filepath.Dir(f.Path(testIssuer))
 			switch tc.file {
 			case fileEntry, fileIO:
-				if err := f.Save(testIssuer, Session{RefreshToken: "rf", SID: "file"}); err != nil {
+				if err := f.Save(testIssuer, Session{RefreshToken: "rf", SID: "file", Key: testKey}); err != nil {
 					t.Fatal(err)
 				}
 			case fileNewer:
-				writeEntry(t, dir, testIssuer, `{"v":3,"issuer":"`+testIssuer+`"}`)
+				writeEntry(t, dir, testIssuer, `{"v":4,"issuer":"`+testIssuer+`"}`)
 			}
 			if tc.file == fileIO {
 				if err := os.Chmod(dir, 0o500); err != nil { //nolint:gosec // a test directory, made read-only and back
@@ -683,7 +683,7 @@ func TestFallbackStore_Delete(t *testing.T) {
 				t.Cleanup(func() { _ = os.Chmod(dir, 0o700) }) //nolint:gosec // a test directory, made read-only and back
 			}
 			if tc.keyErr == nil {
-				k.m[testIssuer] = Session{RefreshToken: "rk", SID: "keychain"}
+				k.m[testIssuer] = Session{RefreshToken: "rk", SID: "keychain", Key: testKey}
 			} else if !errors.Is(tc.keyErr, ErrNotSignedIn) {
 				k.deleteErr = tc.keyErr
 			}
@@ -730,7 +730,7 @@ func TestFallbackStore_RealKeyring(t *testing.T) {
 	if _, err := fb.Load(testIssuer); err != ErrNotSignedIn { //nolint:errorlint // the sentinel itself, no keychain error in it
 		t.Errorf("Load with no keychain and no file: %v", err)
 	}
-	s := Session{RefreshToken: "r", SID: "s"}
+	s := Session{RefreshToken: "r", SID: "s", Key: testKey}
 	if err := fb.Save(testIssuer, s); err != nil {
 		t.Fatal(err)
 	}
@@ -756,13 +756,13 @@ func TestFallbackStore_RealKeyring(t *testing.T) {
 func TestUserTokens_FileAndOldKeychain(t *testing.T) {
 	mockKeyring(t)
 	iss := testutil.NewIssuer(t)
-	old := `{"v":1,"sid":"old","refresh_token":"r","dpop_key":"AAAA"}`
+	old := `{"v":1,"sid":"old","refresh_token":"r","dpop_key":"` + testKey.Encode() + `"}`
 	if err := keyring.Set("emma-mcp", iss.URL(), old); err != nil {
 		t.Fatal(err)
 	}
 	f := NewFileStoreIn(t.TempDir())
-	rt, sid := iss.Local.NewSession()
-	if err := f.Save(iss.URL(), Session{RefreshToken: rt, SID: sid}); err != nil {
+	rt, sid := iss.Local.NewSession(testKey.Thumbprint())
+	if err := f.Save(iss.URL(), Session{RefreshToken: rt, SID: sid, Key: testKey}); err != nil {
 		t.Fatal(err)
 	}
 	var storeWarn, tokenWarn bytes.Buffer
@@ -812,8 +812,8 @@ func (s *stallingKeyring) Delete(string, string) error      { return nil }
 // the access token is still served; nothing falls through to the file.
 func TestUserTokens_KeychainStallsOnSave(t *testing.T) {
 	iss := testutil.NewIssuer(t)
-	rt, sid := iss.Local.NewSession()
-	b := &stallingKeyring{stored: `{"v":2,"sid":"` + sid + `","refresh_token":"` + rt + `"}`, stall: make(chan struct{})}
+	rt, sid := iss.Local.NewSession(testKey.Thumbprint())
+	b := &stallingKeyring{stored: entryJSON(sid, rt), stall: make(chan struct{})}
 	t.Cleanup(func() { close(b.stall) })
 	f := NewFileStoreIn(t.TempDir())
 	var storeWarn, tokenWarn bytes.Buffer
@@ -859,8 +859,8 @@ func (h *heldKeyring) Delete(string, string) error { return h.getErr }
 // cannot be read at all, with no file entry, is ErrNotSignedIn; a file
 // entry takes the save, whatever the keychain.
 func TestFallbackStore_RefreshKeychainWrite(t *testing.T) {
-	stored := Session{RefreshToken: "r1", SID: "s1"}
-	raw := `{"v":2,"sid":"s1","refresh_token":"r1"}`
+	stored := Session{RefreshToken: "r1", SID: "s1", Key: testKey}
+	raw := entryJSON("s1", "r1")
 	readOnly := errors.New("read-only")
 	for _, tc := range []struct {
 		name           string
@@ -877,7 +877,7 @@ func TestFallbackStore_RefreshKeychainWrite(t *testing.T) {
 		{name: "write refused", setErr: readOnly, want: readOnly, wantMsg: "the keychain refused: read-only"},
 		{name: "no keychain to read", getErr: keyring.ErrUnsupportedPlatform, setErr: keyring.ErrUnsupportedPlatform,
 			want: ErrNotSignedIn, wantMsg: ErrNotSignedIn.Error()},
-		{name: "file entry", fileEntry: true, setErr: keyring.ErrSetDataTooBig, wantFile: Session{RefreshToken: "r2", SID: "s1"}},
+		{name: "file entry", fileEntry: true, setErr: keyring.ErrSetDataTooBig, wantFile: Session{RefreshToken: "r2", SID: "s1", Key: testKey}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			h := &heldKeyring{raw: raw, getErr: tc.getErr, setErr: tc.setErr}
@@ -889,7 +889,7 @@ func TestFallbackStore_RefreshKeychainWrite(t *testing.T) {
 			}
 			var warn bytes.Buffer
 			fb := NewFallbackStore(&KeyringStore{backend: h, timeout: time.Second}, f, &warn)
-			err := fb.SaveIfSession(testIssuer, Session{RefreshToken: "r2", SID: "s1"})
+			err := fb.SaveIfSession(testIssuer, Session{RefreshToken: "r2", SID: "s1", Key: testKey})
 			switch {
 			case tc.want == nil:
 				if err != nil {
@@ -918,8 +918,8 @@ func TestFallbackStore_RefreshKeychainWrite(t *testing.T) {
 // any keychain that fails to save; the stored entry is kept.
 func TestUserTokens_KeychainWriteRefused(t *testing.T) {
 	iss := testutil.NewIssuer(t)
-	rt, sid := iss.Local.NewSession()
-	raw := `{"v":2,"sid":"` + sid + `","refresh_token":"` + rt + `"}`
+	rt, sid := iss.Local.NewSession(testKey.Thumbprint())
+	raw := entryJSON(sid, rt)
 	h := &heldKeyring{raw: raw, setErr: keyring.ErrSetDataTooBig}
 	var fileWarn, warn bytes.Buffer
 	fb := NewFallbackStore(&KeyringStore{backend: h, timeout: time.Second}, NewFileStoreIn(filepath.Join(t.TempDir(), "logins")), &fileWarn)

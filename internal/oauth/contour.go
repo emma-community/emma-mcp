@@ -166,6 +166,9 @@ func (r Realm) tokenError(err error) error {
 	switch re.ErrorCode {
 	case "invalid_grant":
 		return &errclass.AuthError{Err: fmt.Errorf("%w: %s", ErrInvalidGrant, re.ErrorDescription)}
+	case "invalid_dpop_proof":
+		// The proof carries its time (iat): a skewed clock is the usual cause.
+		return &errclass.AuthError{Err: fmt.Errorf("%s refused the DPoP proof: %s: %s (check the system clock: the proof carries the time)", r.Contour.Issuer, re.ErrorCode, re.ErrorDescription)}
 	case "invalid_client", "unauthorized_client":
 		return &errclass.AuthError{Err: fmt.Errorf("client %s is not available on %s", ClientID, r.Contour.Issuer)}
 	case "":
