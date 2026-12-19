@@ -286,6 +286,33 @@ func TestDPoPTransport_Nonce(t *testing.T) {
 	}
 }
 
+// TestDPoPTransport_NonceNotKept: a nonce an answer gave is not sent with
+// the next request, whether the retry was accepted (with a new nonce in the
+// answer) or demanded once more; the transport keeps no state between
+// requests.
+func TestDPoPTransport_NonceNotKept(t *testing.T) {
+	demand := func(n string) func(http.ResponseWriter) {
+		return reply(http.StatusBadRequest, useNonce, "DPoP-Nonce", n)
+	}
+	okNext := reply(http.StatusOK, "fine", "DPoP-Nonce", "n-2")
+	for _, tc := range []struct {
+		name    string
+		replies []func(http.ResponseWriter)
+	}{
+		{name: "retry accepted, answer names a new nonce", replies: []func(http.ResponseWriter){demand("n-1"), okNext}},
+		{name: "retry demanded again", replies: []func(http.ResponseWriter){demand("n-1"), demand("n-2"), okNext}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newIssuerStub(t, tc.replies...)
+			s.post(t, nil)
+			s.post(t, nil)
+			if nonces, _, _ := s.seen(); strings.Join(nonces, ",") != ",n-1," {
+				t.Errorf("nonces %q; want [\"\" \"n-1\" \"\"]", nonces)
+			}
+		})
+	}
+}
+
 // TestDPoPTransport_Unreachable: a request the issuer never gets returns
 // the transport's error.
 func TestDPoPTransport_Unreachable(t *testing.T) {
