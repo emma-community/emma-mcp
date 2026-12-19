@@ -286,17 +286,30 @@ func TestDPoPTransport_Nonce(t *testing.T) {
 	}
 }
 
-// TestDPoPTransport_NonceNotKept: a nonce one demand gave is not sent with
-// the next request; the transport keeps no state between requests.
+// TestDPoPTransport_NonceNotKept: a nonce an answer gave is not sent with
+// the next request, whether the retry was accepted (with a new nonce in the
+// answer) or demanded once more; the transport keeps no state between
+// requests.
 func TestDPoPTransport_NonceNotKept(t *testing.T) {
-	s := newIssuerStub(t, reply(http.StatusBadRequest, useNonce, "DPoP-Nonce", "n-1"), reply(http.StatusOK, "fine"))
-	for range 2 {
-		if status, body := s.post(t, nil); status != http.StatusOK {
-			t.Fatalf("answer %d %q", status, body)
-		}
+	demand := func(n string) func(http.ResponseWriter) {
+		return reply(http.StatusBadRequest, useNonce, "DPoP-Nonce", n)
 	}
-	if nonces, _, _ := s.seen(); strings.Join(nonces, ",") != ",n-1," {
-		t.Errorf("nonces %q; want [\"\" \"n-1\" \"\"]", nonces)
+	okNext := reply(http.StatusOK, "fine", "DPoP-Nonce", "n-2")
+	for _, tc := range []struct {
+		name    string
+		replies []func(http.ResponseWriter)
+	}{
+		{name: "retry accepted, answer names a new nonce", replies: []func(http.ResponseWriter){demand("n-1"), okNext}},
+		{name: "retry demanded again", replies: []func(http.ResponseWriter){demand("n-1"), demand("n-2"), okNext}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newIssuerStub(t, tc.replies...)
+			s.post(t, nil)
+			s.post(t, nil)
+			if nonces, _, _ := s.seen(); strings.Join(nonces, ",") != ",n-1," {
+				t.Errorf("nonces %q; want [\"\" \"n-1\" \"\"]", nonces)
+			}
+		})
 	}
 }
 
