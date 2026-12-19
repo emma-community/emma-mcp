@@ -17,8 +17,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"strings"
-	"sync"
 	"time"
 
 	"github.com/go-jose/go-jose/v4"
@@ -26,8 +24,8 @@ import (
 
 // Key is the DPoP key of one login: a P-256 key made at the login and kept
 // with its refresh token. Two Keys of the same key are equal. String and
-// GoString show its thumbprint only. The zero Key is no key: it signs no
-// proof.
+// GoString show its thumbprint only. The zero Key is no key: every Key
+// that signs a proof comes from NewKey or ParseKey.
 type Key struct {
 	der string // PKCS #8 of a P-256 private key
 }
@@ -90,17 +88,10 @@ func (k Key) String() string {
 // GoString is String, for %#v.
 func (k Key) GoString() string { return k.String() }
 
-// errNoKey is the error of a proof without a key.
-var errNoKey = errors.New("no DPoP key: run `emma-mcp login`")
-
 // proof is the DPoP proof of a request: method to u (its query and fragment
 // left out, RFC 9449 section 4.2) at now, with the issuer's nonce when it
 // gave one.
-func (k Key) proof(method string, u *url.URL, nonce string, now time.Time) (string, error) {
-	priv := k.private()
-	if priv == nil {
-		return "", errNoKey
-	}
+func (k Key) proof(method string, u *url.URL, nonce string, now time.Time) string {
 	htu := *u
 	htu.RawQuery, htu.Fragment, htu.RawFragment = "", "", ""
 	claims := map[string]any{"jti": randomState(), "htm": method, "htu": htu.String(), "iat": now.Unix()}
@@ -109,10 +100,11 @@ func (k Key) proof(method string, u *url.URL, nonce string, now time.Time) (stri
 	}
 	payload, _ := json.Marshal(claims) // strings and an int: Marshal never fails
 	// An ES256 signer of a P-256 key: NewSigner and Sign never fail.
-	signer, _ := jose.NewSigner(jose.SigningKey{Algorithm: jose.ES256, Key: priv},
+	signer, _ := jose.NewSigner(jose.SigningKey{Algorithm: jose.ES256, Key: k.private()},
 		(&jose.SignerOptions{EmbedJWK: true}).WithType("dpop+jwt"))
 	jws, _ := signer.Sign(payload)
-	return jws.CompactSerialize()
+	p, _ := jws.CompactSerialize() // one signature: CompactSerialize never fails
+	return p
 }
 
 // WithKey returns r whose requests to the issuer carry DPoP proofs of k.
@@ -128,84 +120,51 @@ func (r Realm) WithKey(k Key) Realm {
 	return r
 }
 
-// dpopTransport adds the DPoP proof of its key to every request. When the
-// issuer demands a nonce (use_dpop_nonce), it sends the request again,
-// once, with the nonce; it keeps the last nonce the issuer gave for the
-// next request.
+// dpopTransport adds a DPoP proof of its key to every request. When the
+// issuer demands a nonce (RFC 9449 section 8), it sends the request once
+// more, with a fresh proof carrying that nonce; a second demand, or a body
+// that cannot be sent again, leaves the issuer's answer as it is.
 type dpopTransport struct {
 	base http.RoundTripper
 	key  Key
-
-	mu    sync.Mutex
-	nonce string
 }
 
 func (t *dpopTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	resp, err := t.send(req)
-	if err != nil {
-		return nil, err
-	}
-	if !nonceDemanded(resp) || req.GetBody == nil {
-		return resp, nil
+	resp, err := t.send(req, "")
+	if err != nil || req.GetBody == nil || !nonceDemanded(resp) {
+		return resp, err
 	}
 	if body, err := req.GetBody(); err == nil {
 		_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1<<16))
 		_ = resp.Body.Close()
 		retry := req.Clone(req.Context())
 		retry.Body = body
-		return t.send(retry)
+		return t.send(retry, resp.Header.Get("DPoP-Nonce"))
 	}
 	return resp, nil // the body cannot be sent again: the issuer's answer stands
 }
 
-// send sends req with a proof under the last nonce and keeps the nonce of
-// the answer.
-func (t *dpopTransport) send(req *http.Request) (*http.Response, error) {
-	t.mu.Lock()
-	nonce := t.nonce
-	t.mu.Unlock()
-	p, err := t.key.proof(req.Method, req.URL, nonce, time.Now())
-	if err != nil {
-		if req.Body != nil {
-			_ = req.Body.Close()
-		}
-		return nil, err
-	}
+// send sends req with a new proof, carrying nonce when it is not "".
+func (t *dpopTransport) send(req *http.Request, nonce string) (*http.Response, error) {
 	out := req.Clone(req.Context())
-	out.Header.Set("DPoP", p)
-	resp, err := t.base.RoundTrip(out)
-	if err != nil {
-		return nil, err
-	}
-	if n := resp.Header.Get("DPoP-Nonce"); n != "" {
-		t.mu.Lock()
-		t.nonce = n
-		t.mu.Unlock()
-	}
-	return resp, nil
+	out.Header.Set("DPoP", t.key.proof(req.Method, req.URL, nonce, time.Now()))
+	return t.base.RoundTrip(out)
 }
 
-// nonceDemanded reports whether resp demands a DPoP nonce (RFC 9449
-// sections 8 and 9): 400 with error use_dpop_nonce from the token endpoint,
-// 401 with that error in WWW-Authenticate from a resource, and a DPoP-Nonce
-// header either way. The body of a 400 stays readable.
+// nonceDemanded reports whether the token endpoint's answer resp demands a
+// DPoP nonce (RFC 9449 section 8): 400 with error use_dpop_nonce and a
+// DPoP-Nonce header. The body of a 400 stays readable.
 func nonceDemanded(resp *http.Response) bool {
-	if resp.Header.Get("DPoP-Nonce") == "" {
+	if resp.StatusCode != http.StatusBadRequest || resp.Header.Get("DPoP-Nonce") == "" {
 		return false
 	}
-	switch resp.StatusCode {
-	case http.StatusUnauthorized:
-		return strings.Contains(resp.Header.Get("WWW-Authenticate"), `error="use_dpop_nonce"`)
-	case http.StatusBadRequest:
-		head, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
-		resp.Body = struct {
-			io.Reader
-			io.Closer
-		}{io.MultiReader(bytes.NewReader(head), resp.Body), resp.Body}
-		var e struct {
-			Error string `json:"error"`
-		}
-		return json.Unmarshal(head, &e) == nil && e.Error == "use_dpop_nonce"
+	head, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
+	resp.Body = struct {
+		io.Reader
+		io.Closer
+	}{io.MultiReader(bytes.NewReader(head), resp.Body), resp.Body}
+	var e struct {
+		Error string `json:"error"`
 	}
-	return false
+	return json.Unmarshal(head, &e) == nil && e.Error == "use_dpop_nonce"
 }

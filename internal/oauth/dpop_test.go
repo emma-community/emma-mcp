@@ -17,6 +17,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -65,24 +66,11 @@ func TestParseKey_Errors(t *testing.T) {
 	}
 }
 
-// TestKey_Zero: the zero Key is no key and signs no proof; the request's
-// body is closed, as a RoundTripper must.
+// TestKey_Zero: the zero Key is no key.
 func TestKey_Zero(t *testing.T) {
 	var k Key
 	if k.Encode() != "" || k.Thumbprint() != "" || k.String() != "no DPoP key" {
 		t.Errorf("zero Key: %q %q %q", k.Encode(), k.Thumbprint(), k.String())
-	}
-	sent := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { sent++ }))
-	t.Cleanup(srv.Close)
-	body := &closeBody{Reader: strings.NewReader("grant_type=x")}
-	req, _ := http.NewRequestWithContext(context.Background(), http.MethodPost, srv.URL, body)
-	resp, err := Realm{HTTP: srv.Client()}.WithKey(k).HTTP.Do(req)
-	if err == nil {
-		_ = resp.Body.Close()
-	}
-	if !errors.Is(err, errNoKey) || !body.closed || sent != 0 {
-		t.Errorf("Do = %v, body closed %v, sent %d", err, body.closed, sent)
 	}
 }
 
@@ -115,10 +103,7 @@ func TestKey_Proof(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 	jtis := map[string]bool{}
 	for _, nonce := range []string{"", "n-1"} {
-		p, err := k.proof(http.MethodPost, u, nonce, now)
-		if err != nil {
-			t.Fatal(err)
-		}
+		p := k.proof(http.MethodPost, u, nonce, now)
 		jws, err := jose.ParseSignedCompact(p, []jose.SignatureAlgorithm{jose.ES256})
 		if err != nil || len(jws.Signatures) != 1 {
 			t.Fatalf("ParseSigned: %v", err)
@@ -169,13 +154,14 @@ func TestWithKey_Client(t *testing.T) {
 }
 
 // issuerStub answers each request with the next of its replies (the last
-// repeats) and keeps the nonce and the body of each request.
+// repeats) and keeps the nonce, the jti and the body of each request.
 type issuerStub struct {
 	url     string
 	client  *http.Client
 	mu      sync.Mutex
 	replies []func(http.ResponseWriter)
 	nonces  []string
+	jtis    []string
 	bodies  []string
 }
 
@@ -192,6 +178,7 @@ func (s *issuerStub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	jws, err := jose.ParseSignedCompact(r.Header.Get("DPoP"), []jose.SignatureAlgorithm{jose.ES256})
 	var c struct {
 		Nonce string `json:"nonce"`
+		JTI   string `json:"jti"`
 	}
 	if err == nil {
 		_ = json.Unmarshal(jws.UnsafePayloadWithoutVerification(), &c)
@@ -200,16 +187,17 @@ func (s *issuerStub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	n := len(s.nonces)
 	s.nonces = append(s.nonces, c.Nonce)
+	s.jtis = append(s.jtis, c.JTI)
 	s.bodies = append(s.bodies, string(body))
 	s.mu.Unlock()
 	s.replies[min(n, len(s.replies)-1)](w)
 }
 
-// seen is the nonces and the bodies of the requests so far.
-func (s *issuerStub) seen() (nonces, bodies []string) {
+// seen is the nonces, the jtis and the bodies of the requests so far.
+func (s *issuerStub) seen() (nonces, jtis, bodies []string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return append([]string(nil), s.nonces...), append([]string(nil), s.bodies...)
+	return append([]string(nil), s.nonces...), append([]string(nil), s.jtis...), append([]string(nil), s.bodies...)
 }
 
 // post sends the form "a=b" and returns the status and body of the answer;
@@ -242,10 +230,11 @@ func reply(status int, body string, h ...string) func(http.ResponseWriter) {
 
 const useNonce = `{"error":"use_dpop_nonce"}`
 
-// TestDPoPTransport_Nonce is rows 5 to 7: a nonce demand (400 from the
-// token endpoint, 401 from a resource) is answered once with the nonce and
-// the same body; any other answer stands, its body readable; a body that
-// cannot be sent again is not; the last nonce is used from then on.
+// TestDPoPTransport_Nonce is rows 5 to 7: a nonce demand of the token
+// endpoint (400 use_dpop_nonce with a DPoP-Nonce header) is answered once,
+// with a fresh proof carrying the nonce and the same body; a second demand
+// and any other answer stand, their body readable; a body that cannot be
+// sent again is not sent again.
 func TestDPoPTransport_Nonce(t *testing.T) {
 	ok := reply(http.StatusOK, "fine")
 	demand := reply(http.StatusBadRequest, useNonce, "DPoP-Nonce", "n-1")
@@ -259,47 +248,39 @@ func TestDPoPTransport_Nonce(t *testing.T) {
 		status  int
 		body    string
 		nonces  []string // of the requests sent
-		next    string   // the nonce of the request after
 	}{
-		{name: "400 use_dpop_nonce", replies: []func(http.ResponseWriter){demand, ok},
-			status: 200, body: "fine", nonces: []string{"", "n-1"}, next: "n-1"},
-		{name: "401 use_dpop_nonce", replies: []func(http.ResponseWriter){
-			reply(http.StatusUnauthorized, "", "WWW-Authenticate", `DPoP error="use_dpop_nonce"`, "DPoP-Nonce", "n-1"), ok},
-			status: 200, body: "fine", nonces: []string{"", "n-1"}, next: "n-1"},
+		{name: "use_dpop_nonce", replies: []func(http.ResponseWriter){demand, ok},
+			status: 200, body: "fine", nonces: []string{"", "n-1"}},
 		{name: "a second demand stands", replies: []func(http.ResponseWriter){demand, reply(http.StatusBadRequest, useNonce, "DPoP-Nonce", "n-2")},
-			status: 400, body: useNonce, nonces: []string{"", "n-1"}, next: "n-2"},
+			status: 400, body: useNonce, nonces: []string{"", "n-1"}},
 		{name: "no GetBody", replies: []func(http.ResponseWriter){demand, ok}, edit: noBody,
-			status: 400, body: useNonce, nonces: []string{""}, next: "n-1"},
+			status: 400, body: useNonce, nonces: []string{""}},
 		{name: "GetBody fails", replies: []func(http.ResponseWriter){demand, ok},
 			edit:   func(r *http.Request) { r.GetBody = func() (io.ReadCloser, error) { return nil, errors.New("gone") } },
-			status: 400, body: useNonce, nonces: []string{""}, next: "n-1"},
+			status: 400, body: useNonce, nonces: []string{""}},
 		{name: "invalid_grant with a nonce", replies: []func(http.ResponseWriter){reply(http.StatusBadRequest, `{"error":"invalid_grant"}`, "DPoP-Nonce", "n-1")},
-			status: 400, body: `{"error":"invalid_grant"}`, nonces: []string{""}, next: "n-1"},
+			status: 400, body: `{"error":"invalid_grant"}`, nonces: []string{""}},
 		{name: "400 not JSON", replies: []func(http.ResponseWriter){reply(http.StatusBadRequest, "oops", "DPoP-Nonce", "n-1")},
-			status: 400, body: "oops", nonces: []string{""}, next: "n-1"},
+			status: 400, body: "oops", nonces: []string{""}},
 		{name: "use_dpop_nonce without a nonce", replies: []func(http.ResponseWriter){reply(http.StatusBadRequest, useNonce)},
-			status: 400, body: useNonce, nonces: []string{""}, next: ""},
-		{name: "401 of another error", replies: []func(http.ResponseWriter){
-			reply(http.StatusUnauthorized, "", "WWW-Authenticate", `DPoP error="invalid_token"`, "DPoP-Nonce", "n-1")},
-			status: 401, nonces: []string{""}, next: "n-1"},
+			status: 400, body: useNonce, nonces: []string{""}},
+		{name: "401 with a nonce", replies: []func(http.ResponseWriter){
+			reply(http.StatusUnauthorized, useNonce, "WWW-Authenticate", `DPoP error="use_dpop_nonce"`, "DPoP-Nonce", "n-1")},
+			status: 401, body: useNonce, nonces: []string{""}},
 		{name: "500 with a nonce", replies: []func(http.ResponseWriter){reply(http.StatusInternalServerError, useNonce, "DPoP-Nonce", "n-1")},
-			status: 500, body: useNonce, nonces: []string{""}, next: "n-1"},
+			status: 500, body: useNonce, nonces: []string{""}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := newIssuerStub(t, tc.replies...)
 			status, body := s.post(t, tc.edit)
-			nonces, bodies := s.seen()
+			nonces, jtis, bodies := s.seen()
 			if status != tc.status || body != tc.body || strings.Join(nonces, ",") != strings.Join(tc.nonces, ",") {
 				t.Errorf("answer %d %q, nonces %q; want %d %q, %q", status, body, nonces, tc.status, tc.body, tc.nonces)
 			}
-			for _, b := range bodies {
-				if b != "a=b" {
-					t.Errorf("the issuer got the body %q", b)
+			for i, b := range bodies {
+				if b != "a=b" || jtis[i] == "" || slices.Contains(jtis[:i], jtis[i]) {
+					t.Errorf("request %d: body %q, jtis %q", i, b, jtis)
 				}
-			}
-			s.post(t, nil)
-			if nonces, _ := s.seen(); nonces[len(nonces)-1] != tc.next {
-				t.Errorf("the next request has the nonce %q, want %q", nonces[len(nonces)-1], tc.next)
 			}
 		})
 	}
@@ -315,7 +296,7 @@ func TestDPoPTransport_Unreachable(t *testing.T) {
 	if err == nil {
 		_ = resp.Body.Close()
 	}
-	if err == nil || errors.Is(err, errNoKey) {
+	if err == nil {
 		t.Errorf("Do: %v", err)
 	}
 }
@@ -329,14 +310,16 @@ func TestLogin_DPoP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !got.DPoPBound() || iss.Local.Bound(got.SID) != testKey.Thumbprint() {
-		t.Errorf("token_type %q, bound to the login's key %v", got.TokenType, iss.Local.Bound(got.SID) == testKey.Thumbprint())
+	if !got.DPoPBound() || iss.Local.BoundKey(got.Refresh) != testKey.Thumbprint() {
+		t.Errorf("token_type %q, bound to the login's key %v", got.TokenType, iss.Local.BoundKey(got.Refresh) == testKey.Thumbprint())
 	}
 }
 
 // TestRefresh_DPoP is rows 3 to 5 against the fake issuer: the login's key
-// refreshes, also after a nonce demand; another key is invalid_grant, and
-// so is no key.
+// refreshes, also after a nonce demand; another key is invalid_grant, as
+// Keycloak 26 answers it, and so is a login inside the same SSO session
+// with another key, which leaves the older refresh token bound to its own
+// key.
 func TestRefresh_DPoP(t *testing.T) {
 	iss := testutil.NewIssuer(t)
 	rt, sid := iss.Local.NewSession(testKey.Thumbprint())
@@ -345,15 +328,29 @@ func TestRefresh_DPoP(t *testing.T) {
 	if err != nil || got.SID != sid || !got.DPoPBound() || iss.Local.NonceDemands.Load() != 1 {
 		t.Fatalf("Refresh = %v, %v; nonce demands %d", got, err, iss.Local.NonceDemands.Load())
 	}
-	other := Realm{Contour: Contour{Name: "test", Issuer: iss.URL()}, HTTP: iss.Client()}.WithKey(NewKey())
-	if _, err := other.Refresh(context.Background(), got.Refresh); !errors.Is(err, ErrInvalidGrant) {
-		t.Errorf("another key: %v, want invalid_grant", err)
+	otherKey := NewKey()
+	other := Realm{Contour: Contour{Name: "test", Issuer: iss.URL(), PortalURL: testPortal}, HTTP: iss.Client()}.WithKey(otherKey)
+	const mismatch = "DPoP confirmation doesn't match DPoP proof"
+	if _, err := other.Refresh(context.Background(), got.Refresh); !errors.Is(err, ErrInvalidGrant) || !strings.Contains(err.Error(), mismatch) {
+		t.Errorf("another key: %v, want invalid_grant %q", err, mismatch)
 	}
 	if !iss.Local.Alive(sid) {
 		t.Error("the refused refresh ended the session")
 	}
+	got, err = testRealm(iss).Refresh(context.Background(), got.Refresh)
+	if err != nil {
+		t.Fatalf("the login's key after the refused refresh: %v", err)
+	}
+	iss.Local.Shape(testutil.TokenShape{SID: sid})
+	relogin, err := other.Login(context.Background(), LoginOptions{Open: newBrowser(t).open, Out: io.Discard, Timeout: 10 * time.Second})
+	if err != nil || relogin.SID != sid || iss.Local.BoundKey(relogin.Refresh) != otherKey.Thumbprint() {
+		t.Fatalf("SSO re-login = %v, %v; bound to its key %v", relogin, err, iss.Local.BoundKey(relogin.Refresh) == otherKey.Thumbprint())
+	}
+	if _, err := other.Refresh(context.Background(), got.Refresh); !errors.Is(err, ErrInvalidGrant) || !strings.Contains(err.Error(), mismatch) {
+		t.Errorf("the older refresh token with the re-login's key: %v, want invalid_grant %q", err, mismatch)
+	}
 	if _, err := testRealm(iss).Refresh(context.Background(), got.Refresh); err != nil {
-		t.Errorf("the login's key after the refused refresh: %v", err)
+		t.Errorf("the older refresh token with its own key after the SSO re-login: %v", err)
 	}
 }
 
@@ -365,11 +362,3 @@ func TestTokens_DPoPBound(t *testing.T) {
 		}
 	}
 }
-
-// closeBody is a request body that records its Close.
-type closeBody struct {
-	io.Reader
-	closed bool
-}
-
-func (b *closeBody) Close() error { b.closed = true; return nil }

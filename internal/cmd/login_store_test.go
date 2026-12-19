@@ -89,8 +89,8 @@ func TestLogin_NoKeychain(t *testing.T) {
 	if err := json.Unmarshal(raw, &stored); err != nil || stored.Issuer != s.test.Issuer || !s.iss.Local.Alive(stored.SID) {
 		t.Fatalf("file: %v, issuer %q", err, stored.Issuer)
 	}
-	if key, err := oauth.ParseKey(stored.DPoPKey); err != nil || s.iss.Local.Bound(stored.SID) != key.Thumbprint() {
-		t.Errorf("file key: %v, the session is bound to it %v", err, err == nil && s.iss.Local.Bound(stored.SID) == key.Thumbprint())
+	if key, err := oauth.ParseKey(stored.DPoPKey); err != nil || s.iss.Local.BoundKey(stored.RefreshToken) != key.Thumbprint() {
+		t.Errorf("file key: %v, the session is bound to it %v", err, err == nil && s.iss.Local.BoundKey(stored.RefreshToken) == key.Thumbprint())
 	}
 	if runtime.GOOS != "windows" {
 		fi, _ := os.Stat(path)

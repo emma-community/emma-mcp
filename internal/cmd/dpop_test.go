@@ -14,15 +14,17 @@ func TestLogin_DPoPKey(t *testing.T) {
 		t.Fatalf("exit %d: %s", code, s.stderr.String())
 	}
 	got, _ := s.store.get(s.test.Issuer)
-	if got.Key.Thumbprint() == "" || s.iss.Local.Bound(got.SID) != got.Key.Thumbprint() {
-		t.Errorf("stored %v, bound to it %v", got.Key, s.iss.Local.Bound(got.SID) == got.Key.Thumbprint())
+	if got.Key.Thumbprint() == "" || s.iss.Local.BoundKey(got.RefreshToken) != got.Key.Thumbprint() {
+		t.Errorf("stored %v, bound to it %v", got.Key, s.iss.Local.BoundKey(got.RefreshToken) == got.Key.Thumbprint())
 	}
 	s.noSecrets(b, got.RefreshToken, got.Key.Encode())
 }
 
 // TestLogin_NotDPoP is row 2: an issuer that answers Bearer tokens fails
 // the login, names DPoP and the contour, stores nothing and revokes the
-// sign-in it got.
+// sign-in it got, with the sign-in's key: the fake binds the refresh token
+// to the key of the code exchange even then, and refuses a revocation with
+// another key or none.
 func TestLogin_NotDPoP(t *testing.T) {
 	s := newStand(t)
 	s.iss.Local.RequireDPoP.Store(false)
@@ -34,8 +36,9 @@ func TestLogin_NotDPoP(t *testing.T) {
 	if !strings.Contains(s.stderr.String(), want) {
 		t.Errorf("stderr %q lacks %q", s.stderr.String(), want)
 	}
-	if _, ok := s.store.get(s.test.Issuer); ok || s.stdout.String() != "" || s.iss.Local.Revokes.Load() != 1 {
-		t.Errorf("stored %v, stdout %q, revokes %d", ok, s.stdout.String(), s.iss.Local.Revokes.Load())
+	if _, ok := s.store.get(s.test.Issuer); ok || s.stdout.String() != "" || s.iss.Local.Revokes.Load() != 1 ||
+		strings.Contains(s.stderr.String(), "could not revoke") {
+		t.Errorf("stored %v, stdout %q, revokes %d, stderr %q", ok, s.stdout.String(), s.iss.Local.Revokes.Load(), s.stderr.String())
 	}
 	s.noSecrets(b)
 }

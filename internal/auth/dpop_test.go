@@ -20,7 +20,7 @@ func TestUserTokens_DPoP(t *testing.T) {
 	}
 	after, _ := st.get(iss.URL())
 	if after.Key != testKey || after.RefreshToken == before.RefreshToken || iss.Local.LastProofKey() != testKey.Thumbprint() ||
-		iss.Local.Bound(after.SID) != testKey.Thumbprint() {
+		iss.Local.BoundKey(after.RefreshToken) != testKey.Thumbprint() {
 		t.Errorf("stored %v, last proof of the stored key %v", after, iss.Local.LastProofKey() == testKey.Thumbprint())
 	}
 }
