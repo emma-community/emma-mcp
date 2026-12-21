@@ -315,9 +315,10 @@ leeway on `exp` and `nbf`), whose `aud` holds the resource URL and whose
 `scope` holds `mcp:read`. Anything else is 401 with
 `WWW-Authenticate: Bearer error="invalid_token", resource_metadata="…",
 scope="mcp:read"` (no `error` without a token); the portal's own tokens
-(`aud` `ui`) are refused too. Without `mcp:write` the write tools are not
-listed, and calling one is 403 with `error="insufficient_scope",
-scope="mcp:read mcp:write"`, so the client can ask the user for it. The
+(`aud` `ui`) are refused too. Every caller lists every tool;
+without `mcp:write`, calling a write tool is 403 with
+`error="insufficient_scope", scope="mcp:read mcp:write"`, so the client asks
+the user for it (step-up). The
 user's token never reaches the platform: the server exchanges it (RFC 8693
 standard token exchange, same user, no extra audience) and caches the
 platform token per user token (keyed by its SHA-256) until 30 s before it

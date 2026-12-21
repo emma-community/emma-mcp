@@ -15,8 +15,8 @@
 // the resource URL and whose scope holds mcp:read; else 401 with a
 // WWW-Authenticate challenge pointing at the metadata (403 for a token
 // without mcp:read). A tools/call of a write tool by a caller without
-// mcp:write is refused with 403 insufficient_scope (step-up), and such a
-// caller lists only the read tools. The tools never see the caller's token:
+// mcp:write is refused with 403 insufficient_scope, so that the client asks
+// the user for it (step-up); every caller lists every tool. The tools never see the caller's token:
 // they act with a platform token the server exchanges it for
 // ([auth.Exchanger]).
 package remote
@@ -143,14 +143,12 @@ func NewHandler(ctx context.Context, cfg Config) (http.Handler, error) {
 	}
 	users := auth.NewUsers(auth.NewExchanger(provider.Endpoint().TokenURL, cfg.ExchangeClientID, cfg.ExchangeClientSecret, hc),
 		cfg.API, hc)
-	fullSrv := server.NewRemote(users, server.Options{ReadOnly: cfg.ReadOnly})
-	readSrv := server.NewRemote(users, server.Options{ReadOnly: true})
-	mcpHandler := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
-		if ti := mcpauth.TokenInfoFromContext(r.Context()); ti != nil && slices.Contains(ti.Scopes, auth.ScopeWrite) {
-			return fullSrv
-		}
-		return readSrv
-	}, &mcp.StreamableHTTPOptions{Stateless: true, Logger: log, MaxRequestBodyBytes: maxBody})
+	// Every caller lists every tool (bar --read-only): a client cannot ask for
+	// mcp:write for a tool it never sees, so writeGate's 403 on the call is
+	// what makes it step up.
+	srv := server.NewRemote(users, server.Options{ReadOnly: cfg.ReadOnly})
+	mcpHandler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return srv },
+		&mcp.StreamableHTTPOptions{Stateless: true, Logger: log, MaxRequestBodyBytes: maxBody})
 
 	var guarded http.Handler = mcpHandler
 	if !cfg.ReadOnly {

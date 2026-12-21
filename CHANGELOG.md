@@ -8,6 +8,12 @@ changes.
 
 ## Unreleased
 
+- Behaviour change: `emma-mcp serve` lists the write tools to every signed-in
+  caller, not only to one holding `mcp:write`. Calling one without it is
+  still 403 `insufficient_scope` (`scope="mcp:read mcp:write"`), which is
+  what makes a client ask the user for the scope: a client never asked for a
+  tool it could not see.
+
 - Behaviour change: the local login uses DPoP (RFC 9449) again, as the
   client `emma-mcp-local` now binds tokens to a DPoP key. Each
   `emma-mcp login` makes its own P-256 key, and every request to the issuer

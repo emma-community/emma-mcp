@@ -41,7 +41,7 @@ emma_plan_check prices it without saving, emma_plan_create saves it with its pri
 and emma_plan_order orders it: that is PAID, so show the user the price and get their consent first.
 To follow what exists: emma_instances_list and emma_instance_get (with the operations possible now),
 emma_orders_list, emma_order_get, and emma_order_wait for an order that still runs (call it again while done is false).
-Write tools are listed only when the user granted the mcp:write scope at sign-in.
+Write tools need the mcp:write scope: without it a call is refused and the client asks the user to grant it.
 A failed call is an error result with structuredContent {code, message, hint, details}: follow the hint.`
 
 // localInstructions are the server's instructions in local mode: stdio

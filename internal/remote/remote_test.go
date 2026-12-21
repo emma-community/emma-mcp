@@ -162,12 +162,14 @@ func TestServe_ListTools(t *testing.T) {
 	st := newStand(t, false)
 	read := toolNames(t, st.connect(t, st.token(t, "openid mcp:read")))
 	full := toolNames(t, st.connect(t, st.token(t, "openid mcp:read mcp:write")))
-	if len(read) != 18 || len(full) != 25 {
-		t.Errorf("%d read tools (want 18), %d with mcp:write (want 25)", len(read), len(full))
+	// Every caller lists every tool: a client steps up to mcp:write on the
+	// 403 of a write call (TestServe_WriteNeedsScope), so it must see them.
+	if len(read) != 25 || !slices.Equal(read, full) {
+		t.Errorf("%d tools with mcp:read, %d with mcp:write (want the same 25)", len(read), len(full))
 	}
 	for _, w := range []string{"emma_plan_order", "emma_plan_create", "emma_instance_delete", "emma_preset_delete"} {
-		if slices.Contains(read, w) || !slices.Contains(full, w) {
-			t.Errorf("%s: listed without mcp:write, or missing with it", w)
+		if !slices.Contains(read, w) {
+			t.Errorf("%s: not listed with mcp:read alone", w)
 		}
 	}
 	if !slices.Contains(read, "emma_whoami") || !slices.Contains(read, "emma_projects_list") {
