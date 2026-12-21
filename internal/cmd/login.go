@@ -173,11 +173,13 @@ func (a *App) login(ctx context.Context, tg target, open func(string) error) err
 		return err
 	}
 	signIn := auth.Session{RefreshToken: t.Refresh, SID: t.SID, Key: key}
+	olds := store.Sessions(c.Issuer)
 	if err := usable(t, key, c); err != nil {
-		a.revoke(ctx, realm, signIn, "the refused sign-in")
+		if !endsOneOf(t.SID, olds...) {
+			a.revoke(ctx, realm, signIn, "the refused sign-in")
+		}
 		return err
 	}
-	olds := store.Sessions(c.Issuer)
 	if err := store.Save(c.Issuer, signIn); err != nil {
 		// A failed save leaves the store as it was (unless a keychain write
 		// that timed out lands later), so the sign-ins read

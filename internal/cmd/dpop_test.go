@@ -75,11 +75,28 @@ func TestLogin_NotBound(t *testing.T) {
 			if !strings.Contains(s.stderr.String(), want) {
 				t.Errorf("stderr %q lacks %q", s.stderr.String(), want)
 			}
-			if _, ok := s.store.get(s.test.Issuer); ok || s.stdout.String() != "" || s.iss.Local.Revokes.Load() != tc.revokes {
-				t.Errorf("stored %v, stdout %q, revokes %d", ok, s.stdout.String(), s.iss.Local.Revokes.Load())
+			if _, ok := s.store.get(s.test.Issuer); ok || s.stdout.String() != "" || s.iss.Local.Revokes.Load() != tc.revokes ||
+				strings.Contains(s.stderr.String(), "could not revoke the refused sign-in") != (tc.revokes == 0) {
+				t.Errorf("stored %v, stdout %q, revokes %d, stderr %q", ok, s.stdout.String(), s.iss.Local.Revokes.Load(), s.stderr.String())
 			}
 			s.noSecrets(b)
 		})
+	}
+}
+
+// TestLogin_RefusedInSameSession: a refused login inside the SSO session of
+// the stored sign-in is not revoked, which would end the stored one too.
+func TestLogin_RefusedInSameSession(t *testing.T) {
+	s := newStand(t)
+	old := s.signIn()
+	before, _ := s.store.get(s.test.Issuer)
+	s.iss.Local.Mode.Store(int32(testutil.Unbound))
+	s.iss.Local.Shape(testutil.TokenShape{SID: old})
+	if code := s.login(&browser{}); code != 1 {
+		t.Fatalf("exit %d, want 1: %s", code, s.stderr.String())
+	}
+	if got, _ := s.store.get(s.test.Issuer); got != before || !s.iss.Local.Alive(old) || s.iss.Local.Revokes.Load() != 0 {
+		t.Errorf("stored sign-in kept %v, session alive %v, revokes %d", got == before, s.iss.Local.Alive(old), s.iss.Local.Revokes.Load())
 	}
 }
 
