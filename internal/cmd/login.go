@@ -173,7 +173,7 @@ func (a *App) login(ctx context.Context, tg target, open func(string) error) err
 		return err
 	}
 	signIn := auth.Session{RefreshToken: t.Refresh, SID: t.SID, Key: key}
-	if err := usable(t, c); err != nil {
+	if err := usable(t, key, c); err != nil {
 		a.revoke(ctx, realm, signIn, "the refused sign-in")
 		return err
 	}
@@ -219,14 +219,13 @@ func endsOneOf(sid string, sessions ...auth.Session) bool {
 
 // usable says why the sign-in t to contour c cannot be kept, or nil: the
 // login guard of [oauth.Tokens.Usable], and a refresh token the issuer
-// bound to the login's DPoP key.
-func usable(t oauth.Tokens, c oauth.Contour) error {
+// bound to key, the login's DPoP key.
+func usable(t oauth.Tokens, key oauth.Key, c oauth.Contour) error {
 	if err := t.Usable(); err != nil {
 		return err
 	}
-	if !t.DPoPBound() {
-		return fmt.Errorf("the issuer did not bind the login to a DPoP key (token_type %q): %s on %s must require DPoP-bound tokens",
-			t.TokenType, oauth.ClientID, c.Name)
+	if !t.BoundTo(key) {
+		return fmt.Errorf("the issuer did not bind the refresh token to the login's DPoP key: client %s on %s", oauth.ClientID, c.Name)
 	}
 	return nil
 }

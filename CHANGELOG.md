@@ -9,11 +9,12 @@ changes.
 ## Unreleased
 
 - Behaviour change: the local login uses DPoP (RFC 9449) again, as the
-  client `emma-mcp-local` now requires DPoP-bound tokens. Each
+  client `emma-mcp-local` now binds tokens to a DPoP key. Each
   `emma-mcp login` makes its own P-256 key, and every request to the issuer
   (code exchange, refresh, revocation by `logout` and `login`) carries a
-  proof of it; a login the issuer answers with a Bearer token fails and
-  keeps nothing. The key is kept with the refresh token, in the keychain
+  proof of it; a login fails, and keeps nothing, when the issuer did not bind
+  the refresh token to the login's key (the access token may be a Bearer
+  or a DPoP token). The key is kept with the refresh token, in the keychain
   entry and in the sign-in file alike, which become version 3
   (`dpop_key`). An entry written by an earlier build (version 2, no key)
   is unreadable: run `emma-mcp login` again. Calls to the emma API are

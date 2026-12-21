@@ -8,6 +8,7 @@ import (
 
 	"github.com/emma-community/emma-mcp/internal/errclass"
 	"github.com/emma-community/emma-mcp/internal/oauth"
+	"github.com/emma-community/emma-mcp/internal/testutil"
 )
 
 // TestUserTokens_DPoP is row 3: a refresh proves the stored key and saves
@@ -40,6 +41,31 @@ func TestUserTokens_OtherKey(t *testing.T) {
 	}
 	if after, _ := st.get(iss.URL()); after != s || st.saves != 0 || !iss.Local.Alive(s.SID) {
 		t.Errorf("stored %v (was %v), saves %d, session alive %v", after, s, st.saves, iss.Local.Alive(s.SID))
+	}
+}
+
+// TestUserTokens_RefreshOnly: with an issuer that binds only the refresh
+// token (a Bearer access token without cnf) the stored key refreshes and
+// the rotated refresh token stays bound to it; another key is refused.
+func TestUserTokens_RefreshOnly(t *testing.T) {
+	iss, st, u, _ := signedIn(t)
+	iss.Local.Mode.Store(int32(testutil.RefreshOnly))
+	before, _ := st.get(iss.URL())
+	if _, err := u.Token(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	after, _ := st.get(iss.URL())
+	if after.Key != testKey || after.RefreshToken == before.RefreshToken || iss.Local.BoundKey(after.RefreshToken) != testKey.Thumbprint() {
+		t.Errorf("stored %v, rotated token bound to the stored key %v", after, iss.Local.BoundKey(after.RefreshToken) == testKey.Thumbprint())
+	}
+
+	iss, st, u, _ = signedIn(t)
+	iss.Local.Mode.Store(int32(testutil.RefreshOnly))
+	s, _ := st.get(iss.URL())
+	s.Key = oauth.NewKey()
+	st.set(iss.URL(), s)
+	if _, err := u.Token(context.Background()); errclass.Of(err) != errclass.Auth || err == nil {
+		t.Errorf("another key: %v", err)
 	}
 }
 
