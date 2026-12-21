@@ -266,7 +266,9 @@ func (v *verifier) refuse(reason string, cause error) error {
 
 // writeGate refuses with 403 insufficient_scope a tools/call of a write
 // tool whose caller lacks mcp:write, so that the client can ask the user
-// for it (step-up). It runs after the bearer check.
+// for it (step-up), and with 400 a body it cannot decode. It runs after the
+// bearer check. It is not the scope boundary: server.callContext refuses a
+// write tool on the name the SDK decoded, whatever this parse saw.
 func writeGate(metaURL string, next http.Handler) http.Handler {
 	challenge := fmt.Sprintf(`Bearer error="insufficient_scope", scope="%s %s", resource_metadata=%q`,
 		auth.ScopeRead, auth.ScopeWrite, metaURL)
@@ -282,7 +284,14 @@ func writeGate(metaURL string, next http.Handler) http.Handler {
 			return
 		}
 		r.Body = io.NopCloser(bytes.NewReader(body))
-		if callsWrite(body) {
+		write, err := callsWrite(body)
+		if err != nil {
+			// Fail closed: a body this parse cannot read may still be one the
+			// SDK runs. The scope is enforced behind it too (server.callContext).
+			http.Error(w, "malformed JSON-RPC body", http.StatusBadRequest)
+			return
+		}
+		if write {
 			w.Header().Set("WWW-Authenticate", challenge)
 			http.Error(w, "insufficient scope: this tool needs mcp:write", http.StatusForbidden)
 			return
@@ -292,8 +301,8 @@ func writeGate(metaURL string, next http.Handler) http.Handler {
 }
 
 // callsWrite reports whether body, a JSON-RPC message or batch, holds a
-// tools/call of a write tool.
-func callsWrite(body []byte) bool {
+// tools/call of a write tool; it fails on a body it cannot decode.
+func callsWrite(body []byte) (bool, error) {
 	type call struct {
 		Method string `json:"method"`
 		Params struct {
@@ -302,22 +311,22 @@ func callsWrite(body []byte) bool {
 	}
 	var msgs []call
 	if bytes.HasPrefix(bytes.TrimSpace(body), []byte("[")) {
-		if json.Unmarshal(body, &msgs) != nil {
-			return false
+		if err := json.Unmarshal(body, &msgs); err != nil {
+			return false, err
 		}
 	} else {
 		var one call
-		if json.Unmarshal(body, &one) != nil {
-			return false
+		if err := json.Unmarshal(body, &one); err != nil {
+			return false, err
 		}
 		msgs = []call{one}
 	}
 	for _, m := range msgs {
 		if m.Method == "tools/call" && server.IsWrite(m.Params.Name) {
-			return true
+			return true, nil
 		}
 	}
-	return false
+	return false, nil
 }
 
 // accessLog logs every request: method, path, status and duration. Never a

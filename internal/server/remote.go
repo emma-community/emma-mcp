@@ -3,7 +3,9 @@ package server
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -15,6 +17,7 @@ import (
 
 	"github.com/emma-community/emma-mcp/internal/auth"
 	"github.com/emma-community/emma-mcp/internal/buildinfo"
+	"github.com/emma-community/emma-mcp/internal/errclass"
 	"github.com/emma-community/emma-mcp/internal/toolerr"
 )
 
@@ -41,8 +44,12 @@ emma_plan_check prices it without saving, emma_plan_create saves it with its pri
 and emma_plan_order orders it: that is PAID, so show the user the price and get their consent first.
 To follow what exists: emma_instances_list and emma_instance_get (with the operations possible now),
 emma_orders_list, emma_order_get, and emma_order_wait for an order that still runs (call it again while done is false).
-Write tools need the mcp:write scope: without it a call is refused and the client asks the user to grant it.
+` + remoteWriteScope + `
 A failed call is an error result with structuredContent {code, message, hint, details}: follow the hint.`
+
+// remoteWriteScope is the sentence of remoteInstructions about the write
+// scope; a --read-only server says it has no write tools instead.
+const remoteWriteScope = "Write tools need the mcp:write scope: without it a call is refused and the client asks the user to grant it."
 
 // localInstructions are the server's instructions in local mode: stdio
 // acting as the user signed in with `emma-mcp login`.
@@ -63,11 +70,16 @@ const projectArg = "project"
 
 // NewRemote returns the MCP server of remote mode, whose tools act through
 // dir as the caller of each call. opts.ReadOnly hides the write tools as in
-// [New]; the HTTP layer serves a read-only server to a caller without the
-// write scope.
+// [New]. Every caller lists every other tool; a write tool runs only for a
+// caller with the write scope (callContext), and the HTTP layer answers such
+// a call with 403 insufficient_scope so the client can step up.
 func NewRemote(dir auth.Directory, opts Options) *mcp.Server {
-	return newUserServer(dir, profile{instructions: remoteInstructions, whoami: tools.userWhoami,
-		pages: projectPages{first: dir.Projects, later: dir.Projects}}, opts)
+	instructions := remoteInstructions
+	if opts.ReadOnly {
+		instructions = strings.Replace(instructions, remoteWriteScope, "This server is read-only: it offers no write tools.", 1)
+	}
+	return newUserServer(dir, profile{instructions: instructions, whoami: tools.userWhoami,
+		pages: projectPages{first: dir.Projects, later: dir.Projects}, scoped: true}, opts)
 }
 
 // LocalDirectory is the [auth.Directory] of local mode, which keeps the
@@ -95,6 +107,9 @@ type profile struct {
 	instructions string
 	whoami       func(tools) entry
 	pages        projectPages
+	// scoped: the caller's MCP scopes gate the write tools (remote mode).
+	// Local mode has none: its user is the one signed in on this machine.
+	scoped bool
 }
 
 // newUserServer returns a server whose tools act through dir as the user
@@ -114,7 +129,7 @@ func newUserServer(dir auth.Directory, p profile, opts Options) *mcp.Server {
 		}
 		e.add(s, &tool)
 	}
-	s.AddReceivingMiddleware(callContext)
+	s.AddReceivingMiddleware(callContext(p.scoped))
 	return s
 }
 
@@ -141,31 +156,47 @@ func withProject(in *jsonschema.Schema) *jsonschema.Schema {
 	return in
 }
 
-// callContext is the receiving middleware of remote mode: a tools/call
+// callContext is the receiving middleware of a user server: a tools/call
 // runs with the caller the HTTP layer verified and its project argument in
 // its context. Tools that take no project never see one: their schema
-// refuses it.
-func callContext(next mcp.MethodHandler) mcp.MethodHandler {
-	return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
-		call, ok := req.(*mcp.CallToolRequest)
-		if method != "tools/call" || !ok {
+// refuses it. When scoped, a write tool is refused to a caller without
+// mcp:write, on the name the SDK decoded.
+func callContext(scoped bool) mcp.Middleware {
+	return func(next mcp.MethodHandler) mcp.MethodHandler {
+		return func(ctx context.Context, method string, req mcp.Request) (mcp.Result, error) {
+			call, ok := req.(*mcp.CallToolRequest)
+			if method != "tools/call" || !ok {
+				return next(ctx, method, req)
+			}
+			var caller *auth.Caller
+			if ex := call.GetExtra(); ex != nil && ex.TokenInfo != nil {
+				if c, ok := ex.TokenInfo.Extra[auth.ExtraCaller].(auth.Caller); ok {
+					ctx = auth.WithCaller(ctx, c)
+					caller = &c
+				}
+			}
+			// The scope boundary: the name the SDK decoded, not the HTTP layer's
+			// own parse of the body, which only makes clients step up.
+			if scoped && call.Params != nil && IsWrite(call.Params.Name) && (caller == nil || !slices.Contains(caller.Scopes, auth.ScopeWrite)) {
+				return toolerr.Result(toolerr.WithHint(&errclass.AuthError{Err: errNoWriteScope}, hintNoWriteScope)), nil
+			}
+			if call.Params != nil && len(call.Params.Arguments) > 0 {
+				var args map[string]json.RawMessage
+				var project string
+				if json.Unmarshal(call.Params.Arguments, &args) == nil && json.Unmarshal(args[projectArg], &project) == nil {
+					ctx = auth.WithProject(ctx, project)
+				}
+			}
 			return next(ctx, method, req)
 		}
-		if ex := call.GetExtra(); ex != nil && ex.TokenInfo != nil {
-			if c, ok := ex.TokenInfo.Extra[auth.ExtraCaller].(auth.Caller); ok {
-				ctx = auth.WithCaller(ctx, c)
-			}
-		}
-		if call.Params != nil && len(call.Params.Arguments) > 0 {
-			var args map[string]json.RawMessage
-			var project string
-			if json.Unmarshal(call.Params.Arguments, &args) == nil && json.Unmarshal(args[projectArg], &project) == nil {
-				ctx = auth.WithProject(ctx, project)
-			}
-		}
-		return next(ctx, method, req)
 	}
 }
+
+// errNoWriteScope refuses a write tool to a caller without mcp:write.
+var errNoWriteScope = errors.New("this tool needs the mcp:write scope, which the user did not grant at sign-in")
+
+// hintNoWriteScope is what the agent does about [errNoWriteScope].
+const hintNoWriteScope = "ask the user to sign in again and grant write access (mcp:write); do not retry until then"
 
 // IsWrite reports whether name is a write tool: one a caller without the
 // write scope may not call.

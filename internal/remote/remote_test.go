@@ -163,7 +163,7 @@ func TestServe_ListTools(t *testing.T) {
 	read := toolNames(t, st.connect(t, st.token(t, "openid mcp:read")))
 	full := toolNames(t, st.connect(t, st.token(t, "openid mcp:read mcp:write")))
 	// Every caller lists every tool: a client steps up to mcp:write on the
-	// 403 of a write call (TestServe_WriteNeedsScope), so it must see them.
+	// 403 of a write call (TestServe_WriteScope), so it must see them.
 	if len(read) != 25 || !slices.Equal(read, full) {
 		t.Errorf("%d tools with mcp:read, %d with mcp:write (want the same 25)", len(read), len(full))
 	}
@@ -322,6 +322,57 @@ func TestServe_ExchangeFailure(t *testing.T) {
 	}
 }
 
+// TestServe_WriteScopeBypass sends, with mcp:read only, write calls that a
+// parse other than the SDK's may misread (PR review, 2026-12-21): none may
+// reach the platform, whatever the gate makes of them.
+func TestServe_WriteScopeBypass(t *testing.T) {
+	for name, body := range map[string]func(args, del string) string{
+		// encoding/json matches keys without case and keeps the last; the SDK
+		// matches exactly, so it runs emma_plan_delete.
+		"key case": func(args, _ string) string {
+			return `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"emma_plan_delete","Name":"emma_whoami",` + args + `}}`
+		},
+		// The SDK decodes the first value and ignores what follows.
+		"trailing data": func(_, del string) string { return del + "x" },
+		// One element the gate cannot decode, next to a write call.
+		"mixed batch": func(_, del string) string {
+			return `[` + del + `,{"jsonrpc":"2.0","id":3,"method":"tools/call","params":[]}]`
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			st := newStand(t, false)
+			args := `"arguments":{"project":"` + st.g.Project.String() + `","planId":"` + testutil.PlanID + `"}`
+			del := `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"emma_plan_delete",` + args + `}}`
+			status, out := st.postBody(t, st.token(t, "mcp:read"), body(args, del))
+			if n := len(st.g.Requests("DELETE", "{scope}/deployment-plans/"+testutil.PlanID)); n != 0 {
+				t.Fatalf("%d deletes reached the platform (status %d): %s", n, status, out)
+			}
+			if status == http.StatusOK && !strings.Contains(out, "mcp:write") {
+				t.Errorf("200 without the scope refusal: %s", out)
+			}
+		})
+	}
+}
+
+// postBody is post that also returns the response body.
+func (st *stand) postBody(t *testing.T, token, body string) (int, string) {
+	t.Helper()
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, st.resource, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	req.Header.Set("Authorization", "Bearer "+token)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	b, _ := io.ReadAll(resp.Body)
+	return resp.StatusCode, string(b)
+}
+
 // answer is the status and the WWW-Authenticate header of a response.
 type answer struct {
 	StatusCode int
@@ -410,10 +461,15 @@ func TestServe_WriteScope(t *testing.T) {
 			t.Errorf("write without mcp:write: %d %q", resp.StatusCode, resp.challenge)
 		}
 	}
-	// Reads and malformed bodies pass the gate.
-	for _, body := range []string{listBody, `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"emma_whoami"}}`, "[", "{"} {
-		if resp := st.post(t, st.token(t, "mcp:read"), body); resp.StatusCode == http.StatusForbidden {
-			t.Errorf("%s: 403", body)
+	// Reads pass the gate; a body it cannot decode is 400 (fail closed).
+	for _, body := range []string{listBody, `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"emma_whoami"}}`} {
+		if resp := st.post(t, st.token(t, "mcp:read"), body); resp.StatusCode == http.StatusForbidden || resp.StatusCode == http.StatusBadRequest {
+			t.Errorf("%s: %d", body, resp.StatusCode)
+		}
+	}
+	for _, body := range []string{"[", "{"} {
+		if resp := st.post(t, st.token(t, "mcp:read"), body); resp.StatusCode != http.StatusBadRequest {
+			t.Errorf("%s: %d, want 400", body, resp.StatusCode)
 		}
 	}
 	// With mcp:write the write runs.

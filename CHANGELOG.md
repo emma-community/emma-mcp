@@ -12,7 +12,10 @@ changes.
   caller, not only to one holding `mcp:write`. Calling one without it is
   still 403 `insufficient_scope` (`scope="mcp:read mcp:write"`), which is
   what makes a client ask the user for the scope: a client never asked for a
-  tool it could not see.
+  tool it could not see. The scope is now also enforced inside the server, on
+  the tool name the SDK decoded (an AUTH tool error), and the HTTP gate
+  answers a body it cannot decode with 400 instead of passing it on. A
+  `--read-only` server's instructions say it has no write tools.
 
 - Behaviour change: the local login uses DPoP (RFC 9449) again, as the
   client `emma-mcp-local` now binds tokens to a DPoP key. Each
