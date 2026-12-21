@@ -337,8 +337,8 @@ func TestLogin_DPoP(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !got.DPoPBound() || iss.Local.BoundKey(got.Refresh) != testKey.Thumbprint() {
-		t.Errorf("token_type %q, bound to the login's key %v", got.TokenType, iss.Local.BoundKey(got.Refresh) == testKey.Thumbprint())
+	if got.TokenType != "DPoP" || !got.BoundTo(testKey) || iss.Local.BoundKey(got.Refresh) != testKey.Thumbprint() {
+		t.Errorf("token_type %q, refresh token bound to the login's key %v", got.TokenType, got.BoundTo(testKey))
 	}
 }
 
@@ -352,7 +352,7 @@ func TestRefresh_DPoP(t *testing.T) {
 	rt, sid := iss.Local.NewSession(testKey.Thumbprint())
 	iss.Local.NonceOnce.Store(true)
 	got, err := testRealm(iss).Refresh(context.Background(), rt)
-	if err != nil || got.SID != sid || !got.DPoPBound() || iss.Local.NonceDemands.Load() != 1 {
+	if err != nil || got.SID != sid || !got.BoundTo(testKey) || iss.Local.NonceDemands.Load() != 1 {
 		t.Fatalf("Refresh = %v, %v; nonce demands %d", got, err, iss.Local.NonceDemands.Load())
 	}
 	otherKey := NewKey()
@@ -378,14 +378,5 @@ func TestRefresh_DPoP(t *testing.T) {
 	}
 	if _, err := testRealm(iss).Refresh(context.Background(), got.Refresh); err != nil {
 		t.Errorf("the older refresh token with its own key after the SSO re-login: %v", err)
-	}
-}
-
-// TestTokens_DPoPBound: token_type is case-insensitive (RFC 9449 section 5).
-func TestTokens_DPoPBound(t *testing.T) {
-	for typ, want := range map[string]bool{"DPoP": true, "dpop": true, "Bearer": false, "": false} {
-		if got := (Tokens{TokenType: typ}).DPoPBound(); got != want {
-			t.Errorf("DPoPBound(%q) = %v", typ, got)
-		}
 	}
 }

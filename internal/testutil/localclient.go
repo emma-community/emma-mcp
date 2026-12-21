@@ -7,15 +7,15 @@ package testutil
 // every refresh rotates the refresh token, an older refresh token of a live
 // session stays valid, and revoking a refresh token ends its session only.
 //
-// With RequireDPoP (the default, as the client is configured with
-// dpop.bound.access.tokens=true) every grant and revocation needs a valid
-// DPoP proof (RFC 9449). Each refresh token is bound to the key (jkt) of the
-// proof of the grant that issued it, as Keycloak puts cnf in the refresh
-// token: a login inside an SSO session (same sid) leaves the older refresh
-// tokens bound to their keys. A refresh with a proof of another key is
-// invalid_grant, as Keycloak 26 answers. Keycloak's revocation endpoint
-// checks no binding; the fake does, so that a test sees which key a
-// revocation used.
+// In the modes DPoPFull (the default, the client with
+// dpop.bound.access.tokens=true) and RefreshOnly every grant and revocation
+// needs a valid DPoP proof (RFC 9449). Each refresh token is bound to the
+// key (jkt) of the proof of the grant that issued it, as Keycloak puts
+// cnf.jkt in the refresh token: a login inside an SSO session (same sid)
+// leaves the older refresh tokens bound to their keys. A refresh with a
+// proof of another key is invalid_grant, as Keycloak 26 answers. Keycloak's
+// revocation endpoint checks no binding; the fake does, so that a test sees
+// which key a revocation used.
 
 import (
 	"crypto"
@@ -57,11 +57,8 @@ type LocalClient struct {
 	// Deny, when set, is the error the authorization endpoint redirects
 	// with instead of a code.
 	Deny atomic.Value // string
-	// RequireDPoP makes every grant and revocation need a DPoP proof; on by
-	// default. Off, the tokens are Bearer tokens and a proof is not needed,
-	// but a valid proof still binds the refresh token to its key, as RFC
-	// 9449 section 5 binds every refresh token of a public client.
-	RequireDPoP atomic.Bool
+	// Mode is how the issuer treats DPoP; a [DPoPMode], DPoPFull by default.
+	Mode atomic.Int32
 	// NonceOnce makes the next DPoP request without the issuer's nonce
 	// answer 400 use_dpop_nonce with a DPoP-Nonce header; the nonce is then
 	// required.
@@ -84,6 +81,22 @@ type LocalClient struct {
 	lastAuth url.Values
 }
 
+// DPoPMode is how the fake issuer treats DPoP.
+type DPoPMode int32
+
+const (
+	// DPoPFull demands a proof, binds both tokens to its key and answers
+	// token_type DPoP: the client with dpop.bound.access.tokens=true.
+	DPoPFull DPoPMode = iota
+	// RefreshOnly demands a proof and binds the refresh token to its key,
+	// but answers a Bearer access token without cnf: Keycloak's client
+	// policy that binds only refresh tokens.
+	RefreshOnly
+	// Unbound ignores DPoP: no proof is needed, the tokens are Bearer and
+	// carry no cnf.
+	Unbound
+)
+
 // TokenShape bends the tokens of the next grants, to test the login guard.
 type TokenShape struct {
 	// NoRefresh leaves the refresh token out of the answer.
@@ -95,6 +108,9 @@ type TokenShape struct {
 	// SID is the session the next code grants join: a login inside the SSO
 	// session of an earlier one, which keeps its sid. Empty is a new session.
 	SID string
+	// BindTo is the thumbprint of the key the next grants bind their tokens
+	// to, instead of the key of the proof. Empty is the proof's key.
+	BindTo string
 	// Omit leaves this claim out of the access token: uid, email or
 	// companyGlobalId.
 	Omit string
@@ -115,7 +131,6 @@ func (l *LocalClient) init(i *Issuer) {
 	l.uid = UserUID
 	l.codes, l.refresh, l.alive, l.issued = map[string]pendingCode{}, map[string]grant{}, map[string]bool{}, map[string]bool{}
 	l.jtis = map[string]bool{}
-	l.RequireDPoP.Store(true)
 }
 
 // Shape sets the shape of the tokens of the next grants.
@@ -272,6 +287,9 @@ func (l *LocalClient) token(w http.ResponseWriter, r *http.Request) {
 		}
 		l.Refreshes.Add(1)
 	}
+	if l.shape.BindTo != "" {
+		jkt = l.shape.BindTo
+	}
 	writeJSON(w, http.StatusOK, l.answer(grant{sid, jkt})) //nolint:gosec // a fake token answer
 }
 
@@ -290,7 +308,7 @@ func (l *LocalClient) answer(g grant) map[string]any {
 		"companyGlobalId": l.i.Company.String(), "uid": l.uid, "email": UserEmail, "jti": uuid.NewString(),
 	}
 	tokenType := "Bearer"
-	if l.RequireDPoP.Load() {
+	if l.mode() == DPoPFull {
 		tokenType = "DPoP"
 		claims["cnf"] = map[string]string{"jkt": g.jkt}
 	}
@@ -312,6 +330,9 @@ func (l *LocalClient) answer(g grant) map[string]any {
 // refreshToken issues a refresh token of the grant g. l.mu is held.
 func (l *LocalClient) refreshToken(g grant, typ string) string {
 	claims := map[string]any{"typ": typ, "sid": g.sid, "jti": uuid.NewString(), "azp": LocalClientID}
+	if g.jkt != "" {
+		claims["cnf"] = map[string]string{"jkt": g.jkt}
+	}
 	if l.shape.NoSID {
 		delete(claims, "sid")
 	}
@@ -355,20 +376,23 @@ func (l *LocalClient) revoke(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 }
 
+// mode is the DPoPMode.
+func (l *LocalClient) mode() DPoPMode { return DPoPMode(l.Mode.Load()) }
+
 // checkProof checks the DPoP proof of r and returns its key's thumbprint.
-// With RequireDPoP, when the proof is missing or wrong it answers r (400
-// invalid_request as Keycloak, or use_dpop_nonce) and returns false;
-// without, a missing or wrong proof is no key (""). l.mu is held.
+// When the proof is missing or wrong it answers r (400 invalid_request as
+// Keycloak, or use_dpop_nonce) and returns false; an Unbound issuer looks at
+// no proof and knows no key (""). l.mu is held.
 func (l *LocalClient) checkProof(w http.ResponseWriter, r *http.Request) (string, bool) {
-	c, jkt, err := l.verifyProof(r)
-	required := l.RequireDPoP.Load()
-	switch {
-	case err != nil && !required:
+	if l.mode() == Unbound {
 		return "", true
+	}
+	c, jkt, err := l.verifyProof(r)
+	switch {
 	case err != nil:
 		writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_request", "error_description": err.Error()})
 		return "", false
-	case required && l.NonceOnce.Load() && (l.nonce == "" || c.Nonce != l.nonce):
+	case l.NonceOnce.Load() && (l.nonce == "" || c.Nonce != l.nonce):
 		if l.nonce == "" {
 			l.nonce = randomToken()
 		}

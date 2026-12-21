@@ -194,9 +194,11 @@ without a restart.
   Keycloak refuses the refresh token without the key: a token that leaks
   alone (a log, a dump, a copy of the token) is of no use. The key sits in
   the same keychain entry (or sign-in file), so this does not help against a
-  process that can read the entry itself. The client `emma-mcp-local` must
-  require DPoP-bound tokens; `login` fails, and keeps nothing, when the issuer
-  answers a Bearer token. Calls to the emma API stay Bearer, and serve and
+  process that can read the entry itself. The refresh token must be bound to
+  the key (its `cnf.jkt` is the key's thumbprint); the access token may be a
+  Bearer or a DPoP token, so a client that binds only refresh tokens works.
+  `login` fails, and keeps nothing, when the issuer did not bind the refresh
+  token to the login's key. Calls to the emma API stay Bearer, and serve and
   service-app mode send no proof. A sign-in kept by an earlier build (with
   no key) is unreadable: run `emma-mcp login` again.
 - **Several processes** may share one sign-in: each refreshes it on its own

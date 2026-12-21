@@ -24,6 +24,9 @@ type Tokens struct {
 	// SID is the refresh token's sid claim: the Keycloak session, which
 	// identifies a login (PLAN L11).
 	SID string
+	// RefreshJKT is the refresh token's cnf.jkt claim: the thumbprint of the
+	// DPoP key the issuer bound it to; empty when it is not bound.
+	RefreshJKT string
 }
 
 // String describes t without its tokens.
@@ -40,15 +43,19 @@ func fromToken(t *oauth2.Token) Tokens {
 	var rc struct {
 		Typ string `json:"typ"`
 		SID string `json:"sid"`
+		Cnf struct {
+			JKT string `json:"jkt"`
+		} `json:"cnf"`
 	}
 	decodeClaims(t.RefreshToken, &rc)
 	return Tokens{Access: t.AccessToken, Refresh: t.RefreshToken, Expiry: t.Expiry, TokenType: t.TokenType,
-		RefreshTyp: rc.Typ, SID: rc.SID}
+		RefreshTyp: rc.Typ, SID: rc.SID, RefreshJKT: rc.Cnf.JKT}
 }
 
-// DPoPBound reports whether the issuer bound t to the DPoP key of the
-// request (token_type DPoP, RFC 9449 section 5).
-func (t Tokens) DPoPBound() bool { return strings.EqualFold(t.TokenType, "DPoP") }
+// BoundTo reports whether the issuer bound t's refresh token to k (its
+// cnf.jkt is k's thumbprint, RFC 9449 section 6). The access token's type
+// does not matter: a client policy may leave it a Bearer token.
+func (t Tokens) BoundTo(k Key) bool { return t.RefreshJKT != "" && t.RefreshJKT == k.Thumbprint() }
 
 // Identity is who an access token acts as: the claims the emma API reads.
 type Identity struct {
