@@ -15,8 +15,8 @@
 // the resource URL and whose scope holds mcp:read; else 401 with a
 // WWW-Authenticate challenge pointing at the metadata (403 for a token
 // without mcp:read). A tools/call of a write tool by a caller without
-// mcp:write is refused with 403 insufficient_scope (step-up), and such a
-// caller lists only the read tools. The tools never see the caller's token:
+// mcp:write is refused with 403 insufficient_scope, so that the client asks
+// the user for it (step-up); every caller lists every tool. The tools never see the caller's token:
 // they act with a platform token the server exchanges it for
 // ([auth.Exchanger]).
 package remote
@@ -143,14 +143,12 @@ func NewHandler(ctx context.Context, cfg Config) (http.Handler, error) {
 	}
 	users := auth.NewUsers(auth.NewExchanger(provider.Endpoint().TokenURL, cfg.ExchangeClientID, cfg.ExchangeClientSecret, hc),
 		cfg.API, hc)
-	fullSrv := server.NewRemote(users, server.Options{ReadOnly: cfg.ReadOnly})
-	readSrv := server.NewRemote(users, server.Options{ReadOnly: true})
-	mcpHandler := mcp.NewStreamableHTTPHandler(func(r *http.Request) *mcp.Server {
-		if ti := mcpauth.TokenInfoFromContext(r.Context()); ti != nil && slices.Contains(ti.Scopes, auth.ScopeWrite) {
-			return fullSrv
-		}
-		return readSrv
-	}, &mcp.StreamableHTTPOptions{Stateless: true, Logger: log, MaxRequestBodyBytes: maxBody})
+	// Every caller lists every tool (bar --read-only): a client cannot ask for
+	// mcp:write for a tool it never sees, so writeGate's 403 on the call is
+	// what makes it step up.
+	srv := server.NewRemote(users, server.Options{ReadOnly: cfg.ReadOnly})
+	mcpHandler := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return srv },
+		&mcp.StreamableHTTPOptions{Stateless: true, Logger: log, MaxRequestBodyBytes: maxBody})
 
 	var guarded http.Handler = mcpHandler
 	if !cfg.ReadOnly {
@@ -268,7 +266,9 @@ func (v *verifier) refuse(reason string, cause error) error {
 
 // writeGate refuses with 403 insufficient_scope a tools/call of a write
 // tool whose caller lacks mcp:write, so that the client can ask the user
-// for it (step-up). It runs after the bearer check.
+// for it (step-up), and with 400 a body it cannot decode. It runs after the
+// bearer check. It is not the scope boundary: server.callContext refuses a
+// write tool on the name the SDK decoded, whatever this parse saw.
 func writeGate(metaURL string, next http.Handler) http.Handler {
 	challenge := fmt.Sprintf(`Bearer error="insufficient_scope", scope="%s %s", resource_metadata=%q`,
 		auth.ScopeRead, auth.ScopeWrite, metaURL)
@@ -284,7 +284,14 @@ func writeGate(metaURL string, next http.Handler) http.Handler {
 			return
 		}
 		r.Body = io.NopCloser(bytes.NewReader(body))
-		if callsWrite(body) {
+		write, err := callsWrite(body)
+		if err != nil {
+			// Fail closed: a body this parse cannot read may still be one the
+			// SDK runs. The scope is enforced behind it too (server.callContext).
+			http.Error(w, "malformed JSON-RPC body", http.StatusBadRequest)
+			return
+		}
+		if write {
 			w.Header().Set("WWW-Authenticate", challenge)
 			http.Error(w, "insufficient scope: this tool needs mcp:write", http.StatusForbidden)
 			return
@@ -294,8 +301,8 @@ func writeGate(metaURL string, next http.Handler) http.Handler {
 }
 
 // callsWrite reports whether body, a JSON-RPC message or batch, holds a
-// tools/call of a write tool.
-func callsWrite(body []byte) bool {
+// tools/call of a write tool; it fails on a body it cannot decode.
+func callsWrite(body []byte) (bool, error) {
 	type call struct {
 		Method string `json:"method"`
 		Params struct {
@@ -304,22 +311,22 @@ func callsWrite(body []byte) bool {
 	}
 	var msgs []call
 	if bytes.HasPrefix(bytes.TrimSpace(body), []byte("[")) {
-		if json.Unmarshal(body, &msgs) != nil {
-			return false
+		if err := json.Unmarshal(body, &msgs); err != nil {
+			return false, err
 		}
 	} else {
 		var one call
-		if json.Unmarshal(body, &one) != nil {
-			return false
+		if err := json.Unmarshal(body, &one); err != nil {
+			return false, err
 		}
 		msgs = []call{one}
 	}
 	for _, m := range msgs {
 		if m.Method == "tools/call" && server.IsWrite(m.Params.Name) {
-			return true
+			return true, nil
 		}
 	}
-	return false
+	return false, nil
 }
 
 // accessLog logs every request: method, path, status and duration. Never a
