@@ -3,7 +3,7 @@ package state
 // Copied from emma-cli-v3 internal/cli/order.go (origin/main ec5c3bd):
 // WaitOrder, partialFailureNote and defaultAcceptGrace, which wait with the
 // SDK's OrdersService.Wait (emma-go-sdk-v3 v0.2.1). Adapted for a tool
-// call, which must answer within about a minute and report progress while
+// call, which must answer within 30 seconds and report progress while
 // it waits: the SDK's wait loop is copied here, with its
 // backoff, its one retry of a 404 and its three unanswered polls in a row,
 // so that every poll can be reported; the CLI's emma-cli-v3

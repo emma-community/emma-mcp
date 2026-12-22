@@ -541,11 +541,13 @@ func orderText(o *emma.OrderProgress) string {
 
 // --- emma_order_wait
 
-// Bounds of emma_order_wait's timeoutSeconds: a call answers within about a
-// minute.
+// Bounds of emma_order_wait's timeoutSeconds. A proxy in front of the remote
+// server may end a request after 30 seconds, progress notifications or not,
+// and the client then gets no answer: a call must return before that, and a
+// longer order takes more calls.
 const (
-	defaultWaitSeconds = 50
-	maxWaitSeconds     = 55
+	defaultWaitSeconds = 20
+	maxWaitSeconds     = 25
 )
 
 // waitTuning is how emma_order_wait polls; tests shrink it.
@@ -558,7 +560,7 @@ type waitTuning struct {
 
 type orderWaitInput struct {
 	OrderID        string `json:"orderId" jsonschema:"the order's id"`
-	TimeoutSeconds int    `json:"timeoutSeconds,omitempty" jsonschema:"how long to wait in this call, 1–55 seconds (default 50)"`
+	TimeoutSeconds int    `json:"timeoutSeconds,omitempty" jsonschema:"how long to wait in this call, 1–25 seconds (default 20)"`
 }
 
 // OrderWait is an order after a wait.
@@ -577,7 +579,7 @@ func (t tools) orderWait() entry {
 	return typed(&mcp.Tool{
 		Name:  "emma_order_wait",
 		Title: "Wait for an order",
-		Description: "Wait up to timeoutSeconds (default 50, at most 55) for an order to end, reporting progress while it runs, " +
+		Description: "Wait up to timeoutSeconds (default 20, at most 25) for an order to end, reporting progress while it runs, " +
 			"and return its last status: done true when it completed, done false when it still runs (call again; it never orders anything). " +
 			"An order that ended failed or partial_failure is an ORDER_FAILED error with details {orderId, status, statusReason}: " +
 			"read emma_order_get for what happened to each instance. A finished order returns at once.",
