@@ -51,7 +51,7 @@ One binary, two modes with the same tools:
 | `emma_instance_delete` | write, destructive | deletes an instance: the deletion order at once; an absent instance is `NOT_FOUND` and nothing is ordered |
 | `emma_orders_list` | read | the orders, newest first, filtered by `stages`, `sources`, `planId` and `query`, a page at a time |
 | `emma_order_get` | read | an order's status, stage and reason, and what it did to each product instance (`{order, changes}`) |
-| `emma_order_wait` | read | waits up to `timeoutSeconds` (default 50, at most 55) for an order to end, with progress notifications: `{order, done}`; a failed order is `ORDER_FAILED`, a timeout is `done: false` |
+| `emma_order_wait` | read | waits up to `timeoutSeconds` (default 20, at most 25) for an order to end, with progress notifications: `{order, done}`; a failed order is `ORDER_FAILED`, a timeout is `done: false` |
 
 Lists take `limit` (1–100, default 20) and the opaque `cursor` of the
 previous page's `nextCursor`. Filters are enums in the input schema, upper
@@ -261,7 +261,7 @@ they save nothing.
 
 "What did my last order do?" calls `emma_orders_list` and `emma_order_get`.
 A long order is followed with `emma_order_wait`, called again while `done`
-is false: one call waits at most 55 seconds, so that no client times it out.
+is false: one call waits at most 25 seconds, so that no client or proxy times it out.
 
 To order, Claude builds a plan with `emma_product_template`, prices it with
 `emma_plan_check`, saves it with `emma_plan_create` and, after you confirm

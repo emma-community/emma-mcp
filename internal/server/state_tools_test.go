@@ -124,7 +124,7 @@ func TestListTools_State(t *testing.T) {
 	}
 	var wait schema
 	decode(t, byName["emma_order_wait"].InputSchema, &wait)
-	if w := wait.Properties["timeoutSeconds"]; *w.Minimum != 1 || *w.Maximum != 55 || *w.Default != 50 {
+	if w := wait.Properties["timeoutSeconds"]; *w.Minimum != 1 || *w.Maximum != 25 || *w.Default != 20 {
 		t.Errorf("timeoutSeconds %+v", w)
 	}
 	if g.Issues.Load() != 0 {
@@ -517,7 +517,7 @@ func TestOrderWait_Progress(t *testing.T) {
 		testutil.Reply(http.StatusServiceUnavailable, `{"code":"UNAVAILABLE","message":"blip"}`),
 		testutil.Reply(http.StatusOK, "order-status-completed.json")))
 	cs, notes := progressClient(t, g)
-	res := callWithProgress(t, cs, "emma_order_wait", map[string]any{"orderId": testutil.OrderID, "timeoutSeconds": 55})
+	res := callWithProgress(t, cs, "emma_order_wait", map[string]any{"orderId": testutil.OrderID, "timeoutSeconds": 25})
 	var out OrderWait
 	decode(t, res.StructuredContent, &out)
 	if res.IsError || !out.Done {
@@ -534,7 +534,7 @@ func TestOrderWait_Progress(t *testing.T) {
 		t.Fatalf("%d notifications, want 3 (one per status read)", len(got))
 	}
 	for i, n := range got {
-		if n.ProgressToken != "wait-1" || n.Total != (55*fastWait.second).Seconds() || (i > 0 && n.Progress <= got[i-1].Progress) {
+		if n.ProgressToken != "wait-1" || n.Total != (25*fastWait.second).Seconds() || (i > 0 && n.Progress <= got[i-1].Progress) {
 			t.Errorf("notification %d: %+v", i, n)
 		}
 	}
@@ -596,8 +596,8 @@ func TestOrderWait_Failed(t *testing.T) {
 func TestOrderWait_Errors(t *testing.T) {
 	cs, g := stateServer(t)
 	fails(t, cs, "emma_order_wait", map[string]any{"orderId": "x"}, toolerr.CodeUsage, "not a UUID")
-	if res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "emma_order_wait", Arguments: map[string]any{"orderId": testutil.OrderID, "timeoutSeconds": 56}}); err == nil && !res.IsError {
-		t.Error("timeoutSeconds 56 accepted")
+	if res, err := cs.CallTool(t.Context(), &mcp.CallToolParams{Name: "emma_order_wait", Arguments: map[string]any{"orderId": testutil.OrderID, "timeoutSeconds": 26}}); err == nil && !res.IsError {
+		t.Error("timeoutSeconds 26 accepted")
 	}
 	// A 404 is read twice (order fulfilment may not know a fresh order yet).
 	gone := "00000000-0000-4000-8000-0000000009ae"

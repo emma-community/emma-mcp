@@ -8,6 +8,12 @@ changes.
 
 ## Unreleased
 
+- Behaviour change: `emma_order_wait` waits 20 seconds by default and at most
+  25 (it was 50 and 55); a larger `timeoutSeconds` is refused. A gateway that
+  ends requests after 30 seconds cut the longer waits, and the client got no
+  answer. An order that takes longer is followed with more calls, as before:
+  `done: false` says to call again.
+
 - Behaviour change: `emma-mcp serve` lists the write tools to every signed-in
   caller, not only to one holding `mcp:write`. Calling one without it is
   still 403 `insufficient_scope` (`scope="mcp:read mcp:write"`), which is
@@ -234,7 +240,7 @@ changes.
   - `emma_orders_list` (`stages`, `sources`, `planId`, `query`) and
     `emma_order_get`, which folds in the changes per instance
     (`emma order changes`);
-  - `emma_order_wait`: waits up to `timeoutSeconds` (default 50, at most 55)
+  - `emma_order_wait`: waits up to `timeoutSeconds` (default 20, at most 25)
     and returns `{order, done}`, sending a progress notification at every
     status read when the client gave a progress token; a finished order
     returns at once, a failed or partial_failure order is `ORDER_FAILED`
